@@ -109,6 +109,7 @@ namespace RouteSyncApp
         private static readonly Font StatusFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
 
         private const int HeaderH = 96;
+        private const string DiscordUrl = "https://discord.gg/FJbK9V9wRR";
         private const string HintDefault = "Fermer la fenetre garde RouteSync, le serveur et la telemetrie actifs en arriere-plan.";
         private static readonly string HintDefaultText = "Fermer la fenêtre garde RouteSync, le serveur et la télémétrie actifs en arrière-plan (icône près de l'horloge).";
 
@@ -119,11 +120,11 @@ namespace RouteSyncApp
         private DoubleBufferedPanel header;
         private PictureBox picLogo;
         private Label lblBrand, lblVersion, lblHint, lblServer, lblTelemetry, lblGame, lblWebError;
-        private Button btnCarte, btnParams, btnServer, btnTelemetry, btnInstall, btnUpdate;
+        private Button btnCarte, btnParams, btnServer, btnTelemetry, btnInstall, btnUpdate, btnDiscord;
         private WebView2 web;
         private NotifyIcon tray;
         private ContextMenuStrip trayMenu;
-        private ToolStripMenuItem miShow, miServer, miTelemetry, miInstall, miUpdate, miAutostart, miQuit;
+        private ToolStripMenuItem miShow, miDiscord, miServer, miTelemetry, miInstall, miUpdate, miAutostart, miQuit;
         private System.Windows.Forms.Timer pollTimer;
 
         // Etat
@@ -247,6 +248,11 @@ namespace RouteSyncApp
             btnUpdate.Visible = false;
             btnUpdate.Click += delegate { ApplyUpdate(); };
 
+            btnDiscord = NewFlatButton("Discord", BtnBg, BtnHover);
+            btnDiscord.Click += delegate { OpenExternal(DiscordUrl); };
+            ToolTip tips = new ToolTip();
+            tips.SetToolTip(btnDiscord, "Support et communauté : serveur Discord RouteSync");
+
             btnTelemetry = NewFlatButton("Arrêter la télémétrie", BtnBg, BtnHover);
             btnTelemetry.Click += delegate { ToggleTelemetry(); };
 
@@ -262,6 +268,7 @@ namespace RouteSyncApp
             header.Controls.Add(lblServer);
             header.Controls.Add(lblTelemetry);
             header.Controls.Add(lblGame);
+            header.Controls.Add(btnDiscord);
             header.Controls.Add(btnUpdate);
             header.Controls.Add(btnInstall);
             header.Controls.Add(btnTelemetry);
@@ -308,6 +315,8 @@ namespace RouteSyncApp
             miShow = new ToolStripMenuItem("Ouvrir RouteSync");
             miShow.Font = BoldFont;
             miShow.Click += delegate { ShowMainWindow(); };
+            miDiscord = new ToolStripMenuItem("Support : serveur Discord");
+            miDiscord.Click += delegate { OpenExternal(DiscordUrl); };
             miServer = new ToolStripMenuItem("Arrêter le serveur");
             miServer.Click += delegate { if (serverUp) StopServer(); else StartServer(); };
             miTelemetry = new ToolStripMenuItem("Arrêter la télémétrie");
@@ -323,6 +332,7 @@ namespace RouteSyncApp
             miQuit.Click += delegate { QuitAll(); };
 
             trayMenu.Items.Add(miShow);
+            trayMenu.Items.Add(miDiscord);
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add(miServer);
             trayMenu.Items.Add(miTelemetry);
@@ -393,6 +403,8 @@ namespace RouteSyncApp
                 bx -= 8;
                 bx = PlaceButton(btnUpdate, bx, by + 1, bh - 2);
             }
+            bx -= 8;
+            bx = PlaceButton(btnDiscord, bx, by, bh);
 
             lblHint.SetBounds(16, 63, Math.Max(60, bx - 16 - 20), 20);
 

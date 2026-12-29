@@ -11,7 +11,8 @@ en cours, **en temps réel depuis le jeu**.
 - **Carte ETS2** (routes, autoroutes, villes, intersections) avec marqueur camion orienté et destination réelle de la livraison.
 - **PWA** : ajout à l'écran d'accueil, plein écran, écran maintenu allumé (selon navigateur/contexte HTTPS).
 - **Application Windows `RouteSync.exe`** : fenêtre dédiée avec la carte GPS intégrée, numéro de version affiché dans la barre, bouton **Mettre à jour** quand une version plus récente est publiée, boutons pour démarrer/arrêter le serveur et la télémétrie, installation/réparation de la télémétrie, icône près de l'horloge. Fermer la fenêtre la garde active en arrière-plan (serveur + télémétrie) ; « Quitter complètement » arrête tout.
-- **Page Paramètres** : diagnostic connexion jeu/télémétrie, adresses IP/port, test de communication, préférences d'affichage, démarrage automatique, journal technique.
+- **Page Paramètres** : diagnostic connexion jeu/télémétrie, adresses IP/port, test de communication, préférences d'affichage, démarrage automatique, journal technique, **support Discord**.
+- **Support & communauté** : serveur Discord RouteSync — https://discord.gg/FJbK9V9wRR (lien dans Paramètres et dans l'application Windows).
 
 > Étude des dépôts, limites du SDK et choix techniques : [docs/AUDIT.md](docs/AUDIT.md)
 > Architecture, flux de données, API et sécurité : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -274,3 +275,11 @@ npm run release                       # push + tag v1.0.1 + release GitHub + fic
 - **Rares-Muntean/TruckNav-Maps** — réseau routier ETS2 (`graph.bin`, `geometry.bin` : routes et géométrie réelles du jeu) utilisé pour calculer le tracé bleu ; téléchargé une fois puis mis en cache.
 - **Leaflet** 1.9.4 (BSD-2-Clause).
 - Carte et données du jeu : © SCS Software. Ce projet est un outil compagnon non officiel.
+
+## 12. Support et communauté (Discord)
+
+Besoin d'aide, une question, une idée ou un bug ? Rejoins le serveur Discord de RouteSync : **https://discord.gg/FJbK9V9wRR**
+
+- Dans l'application Windows : bouton **Discord** dans la barre de contrôle, et entrée « Support : serveur Discord » dans le menu clic droit de l'icône près de l'horloge.
+- Dans le navigateur / sur le téléphone : **Paramètres → Support & communauté → Rejoindre le serveur Discord**.
+- L'API publique du serveur compagnon n'a pas besoin de lien avec Discord : aucune donnée n'est envoyée à Discord.
