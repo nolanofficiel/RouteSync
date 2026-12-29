@@ -204,7 +204,7 @@
       }
     }
     svg.appendChild(clip);
-    dlcCoverOverlay = L.imageOverlay(mapBackground.image || '/media/map-background.jpg', L.latLngBounds(bounds), {
+    dlcCoverOverlay = L.imageOverlay(mapBackground.image || '/media/map-background.svg', L.latLngBounds(bounds), {
       pane: 'dlc-cover', interactive: false, className: 'dlc-cover', alt: '',
     }).addTo(map);
     const applyClip = () => {
@@ -243,7 +243,7 @@
     map.getPane('dlc-cover').style.zIndex = '300';
     map.getPane('dlc-cover').style.pointerEvents = 'none';
     if (mapBackground && Array.isArray(mapBackground.bounds)) {
-      L.imageOverlay(mapBackground.image || '/media/map-background.jpg', L.latLngBounds(mapBackground.bounds), {
+      L.imageOverlay(mapBackground.image || '/media/map-background.svg', L.latLngBounds(mapBackground.bounds), {
         pane: 'map-bg', interactive: false, className: 'map-bg', alt: '',
       }).addTo(map);
     }

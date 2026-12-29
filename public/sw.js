@@ -2,7 +2,7 @@
  * Les donnees live (/api/*, /ws) et les tuiles (/tiles/*) ne sont jamais mises en cache.
  * Le service worker ne s'active qu'en HTTPS ou sur localhost (contexte securise).
  */
-const CACHE = 'routesync-shell-v25';
+const CACHE = 'routesync-shell-v26';
 const SHELL = [
   '/',
   '/index.html',
@@ -17,7 +17,7 @@ const SHELL = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/media/keepawake.mp4',
-  '/media/map-background.jpg',
+  '/media/map-background.svg',
 ];
 
 self.addEventListener('install', (event) => {

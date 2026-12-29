@@ -1879,7 +1879,7 @@ async function handleRequest(req, res) {
       cities: visibleCities(scan).map(publicCity),
       dlcs: { scanned: Boolean(scan.gameDir), owned: scan.owned, archives: MAP_DLC_ARCHIVES },
       regions: DLC_REGIONS,
-      background: MAP_BACKGROUND ? { bounds: MAP_BACKGROUND.bounds, image: '/media/map-background.jpg' } : null,
+      background: MAP_BACKGROUND ? { bounds: MAP_BACKGROUND.bounds, image: '/media/map-background.svg' } : null,
     }, { 'Cache-Control': 'no-store' });
     return;
   }
