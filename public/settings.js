@@ -197,17 +197,13 @@
     const tr = diag.trail || {};
     $('trail-note').textContent = tr.count ? `${tr.count} points enregistrés.` : 'Aucun trajet enregistré pour le moment.';
 
-    // Tunnel ngrok (acces Internet + HTTPS pour installer sur le telephone avec Chrome)
+    // HTTPS pour installer l'application sur le telephone (Chrome)
     const h = diag.https || {};
-    if (h.active && h.url) setClassVal($('d-https'), 'Actif (ngrok)', 'ok');
-    else if (h.running) setClassVal($('d-https'), 'Démarrage…', 'warn');
-    else if (h.error) setClassVal($('d-https'), `Erreur : ${h.error}`, 'ko');
-    else if (!h.installed) setClassVal($('d-https'), 'ngrok non installé (installation auto au démarrage)', 'warn');
-    else if (!h.configured) setClassVal($('d-https'), 'Authtoken requis (compte ngrok gratuit)', 'warn');
-    else setClassVal($('d-https'), 'Arrêté', 'warn');
+    if (h.active && h.url) setClassVal($('d-https'), 'Prêt (HTTPS actif)', 'ok');
+    else if (!h.installed) setClassVal($('d-https'), 'Tailscale non installé sur le PC', 'warn');
+    else if (!h.connected) setClassVal($('d-https'), 'Tailscale non connecté', 'warn');
+    else setClassVal($('d-https'), 'Non configuré (bouton ci-dessous)', 'warn');
     $('d-httpsurl').textContent = h.urlWithToken || h.url || '—';
-    if (!ngrokFormInit && h.domain && $('ngrok-domain')) { $('ngrok-domain').value = h.domain; }
-    ngrokFormInit = true;
 
     // Reseau
     renderUrls(diag);
@@ -256,7 +252,6 @@
     pre.scrollTop = pre.scrollHeight;
   }
 
-  let ngrokFormInit = false;
   let diagBusy = false;
   async function refreshDiag() {
     if (diagBusy) return;
@@ -345,64 +340,43 @@
     }
   });
 
-  // Demarrer le tunnel ngrok (acces Internet + HTTPS pour installer l'application sur le telephone).
-  function appendLink(el, href, label) {
-    const a = document.createElement('a');
-    a.href = href;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.textContent = label;
-    el.appendChild(a);
-  }
+  // Configurer HTTPS (Tailscale Funnel) pour installer l'application sur le telephone avec Chrome.
   $('btn-https').addEventListener('click', async () => {
     const btn = $('btn-https');
     const msg = $('https-msg');
     const old = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Démarrage du tunnel…';
-    msg.textContent = 'Démarrage du tunnel ngrok…';
+    btn.textContent = 'Configuration HTTPS…';
+    msg.textContent = 'Configuration en cours…';
     msg.className = 'set-dim';
     try {
-      const body = { authtoken: ($('ngrok-token').value || '').trim(), domain: ($('ngrok-domain').value || '').trim() };
-      const r = await api('/api/https/setup', { method: 'POST', body: JSON.stringify(body) });
-      msg.textContent = '';
+      const r = await api('/api/https/setup', { method: 'POST', body: '{}' });
       if (r.ok) {
-        $('ngrok-token').value = '';
-        msg.textContent = `Tunnel actif : ouvrez ${r.url} sur le téléphone (Chrome). Sur le plan gratuit, si ngrok affiche une page d'avertissement, cliquez sur « Visit Site », puis menu ⋮ → « Installer l'application ».`;
+        msg.textContent = `HTTPS actif : ouvrez ${r.url} sur le téléphone (Chrome), puis menu ⋮ → « Installer l'application ».`;
         msg.className = 'v ok';
-      } else if (r.reason === 'need_token') {
-        msg.appendChild(document.createTextNode("Compte ngrok gratuit : "));
-        appendLink(msg, r.signupUrl || 'https://dashboard.ngrok.com/signup', 'créer un compte');
-        msg.appendChild(document.createTextNode(' · '));
-        appendLink(msg, r.tokenUrl || 'https://dashboard.ngrok.com/get-started/your-authtoken', "copier l'authtoken");
-        msg.appendChild(document.createTextNode(', collez-le ci-dessus puis cliquez à nouveau sur « Démarrer le tunnel ngrok ».'));
+      } else if (r.enableUrl) {
+        msg.textContent = 'Activez Funnel dans Tailscale (un clic) : ';
+        const a = document.createElement('a');
+        a.href = r.enableUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'activer Funnel';
+        msg.appendChild(a);
+        msg.appendChild(document.createTextNode(", puis cliquez à nouveau sur « Configurer HTTPS »."));
         msg.className = 'v warn';
+        window.open(r.enableUrl, '_blank', 'noopener');
       } else {
-        msg.textContent = `${r.message || 'Démarrage impossible'}${r.help ? ` ${r.help}` : ''}`;
+        msg.textContent = `${r.message || 'Configuration impossible'}${r.help ? ` ${r.help}` : ''}`;
         msg.className = 'v ko';
       }
       logsKey = '';
       refreshDiag();
     } catch (err) {
-      msg.textContent = err.message === 'token_required' ? "Jeton d'accès requis : renseignez-le ci-dessous." : `Démarrage impossible : ${err.message}`;
+      msg.textContent = err.message === 'token_required' ? "Jeton d'accès requis : renseignez-le ci-dessous." : `Configuration impossible : ${err.message}`;
       msg.className = 'v ko';
     } finally {
       btn.disabled = false;
       btn.textContent = old;
-    }
-  });
-
-  $('btn-https-stop').addEventListener('click', async () => {
-    const msg = $('https-msg');
-    try {
-      await api('/api/https/stop', { method: 'POST', body: '{}' });
-      msg.textContent = 'Tunnel ngrok arrêté.';
-      msg.className = 'set-dim';
-      logsKey = '';
-      refreshDiag();
-    } catch (err) {
-      msg.textContent = `Arrêt impossible : ${err.message}`;
-      msg.className = 'v ko';
     }
   });
 

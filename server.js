@@ -82,10 +82,11 @@ const TELEM_AUTOSTART = process.env.ROUTESYNC_TELEM_AUTOSTART !== '0';
 // et ecrit une ligne JSON par rafraichissement (aucun serveur externe installe sur le PC).
 const TELEM_READER_EXE = process.env.ROUTESYNC_TELEMETRY_READER
   || path.join(__dirname, 'tools', 'telemetry-reader', 'RouteSyncTelemetry.exe');
-// Acces depuis Internet + HTTPS pour installer l'application sur le telephone (Chrome) : tunnel ngrok.
-const NGROK_EXE = process.env.NGROK_EXE || path.join(__dirname, 'tools', 'ngrok', 'ngrok.exe');
-const NGROK_INSTALL_SCRIPT = path.join(__dirname, 'tools', 'install-ngrok.ps1');
-const NGROK_API = 'http://127.0.0.1:4040/api/tunnels';
+// HTTPS pour installer l'application sur le telephone (Chrome) : Tailscale Funnel.
+const TAILSCALE_EXE = process.env.TAILSCALE_EXE
+  || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe');
+const HTTPS_PORT = 443;
+const LEGACY_HTTPS_PORT = 8443;
 
 const FALLBACK_MAP_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
@@ -1125,139 +1126,64 @@ async function accessSummary(forceIp) {
   };
 }
 
-/* ===================== Acces Internet + HTTPS telephone (PWA) via ngrok ===================== */
+/* ===================== HTTPS telephone (PWA) via Tailscale Funnel ===================== */
 
-function normalizeNgrokDomain(value) {
-  let d = String(value || '').trim().toLowerCase();
-  d = d.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.$/, '');
-  return /^[a-z0-9.-]+$/.test(d) ? d : '';
-}
-
-function saveRouteSyncConfig(patch) {
+function tsExec(args, timeout = 8000) {
   try {
-    fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
-    const data = readJson(CONFIG_FILE) || {};
-    Object.assign(data, patch);
-    const tmp = `${CONFIG_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
-    fs.renameSync(tmp, CONFIG_FILE);
+    const out = execFileSync(TAILSCALE_EXE, args, { encoding: 'utf8', timeout, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    return { ok: true, out: String(out || '') };
   } catch (err) {
-    log('error', `Enregistrement de la configuration impossible : ${err.message}`);
+    const out = `${(err && err.stdout) || ''}\n${(err && err.stderr) || ''}`;
+    return { ok: false, out: out.trim() || String((err && err.message) || '') };
   }
 }
 
-const ngrokCfg = {
-  authtoken: String(CONFIG_RAW.ngrokAuthtoken || '').trim(),
-  domain: normalizeNgrokDomain(CONFIG_RAW.ngrokDomain || ''),
-  enabled: CONFIG_RAW.ngrokEnabled === true,
-};
-let ngrokChild = null;
-let ngrokUrl = null;
-let ngrokLastError = null;
-let ngrokSpawnAt = 0;
+function httpsUrlWithToken(base) {
+  return `${base}/${access.token ? `?token=${encodeURIComponent(access.token)}` : ''}`;
+}
 
-function ngrokStatus() {
-  const tokenQuery = access.token ? `?token=${encodeURIComponent(access.token)}` : '';
-  return {
-    installed: fs.existsSync(NGROK_EXE),
-    configured: Boolean(ngrokCfg.authtoken),
-    enabled: ngrokCfg.enabled,
-    running: Boolean(ngrokChild),
-    active: Boolean(ngrokChild && ngrokUrl),
-    domain: ngrokCfg.domain || null,
-    url: ngrokUrl,
-    urlWithToken: ngrokUrl ? `${ngrokUrl}/${tokenQuery}` : null,
-    error: ngrokLastError,
+let httpsCache = { at: 0, data: null };
+function httpsStatus(force) {
+  const now = Date.now();
+  if (!force && httpsCache.data && now - httpsCache.at < 5000) return httpsCache.data;
+  const info = {
+    installed: fs.existsSync(TAILSCALE_EXE),
+    connected: false,
+    host: null,
+    active: false,
+    port: HTTPS_PORT,
+    url: null,
+    urlWithToken: null,
+    error: null,
   };
-}
-
-function stopNgrok() {
-  const child = ngrokChild;
-  ngrokChild = null;
-  ngrokUrl = null;
-  if (child) {
-    try { child.kill(); } catch (_) { /* deja arrete */ }
-  }
-}
-
-function startNgrok() {
-  if (ngrokChild) return true;
-  if (!ngrokCfg.authtoken) { ngrokLastError = 'Authtoken ngrok manquant'; return false; }
-  if (!fs.existsSync(NGROK_EXE)) { ngrokLastError = "ngrok.exe n'est pas installé"; return false; }
-  ngrokLastError = null;
-  ngrokUrl = null;
-  const args = ['http', String(PORT), `--authtoken=${ngrokCfg.authtoken}`, '--log=stdout', '--log-format=logfmt', '--log-level=info'];
-  if (ngrokCfg.domain) args.push(`--url=${ngrokCfg.domain}`);
-  try {
-    const child = spawn(NGROK_EXE, args, {
-      cwd: path.dirname(NGROK_EXE),
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    ngrokChild = child;
-    ngrokSpawnAt = Date.now();
-    let buffer = '';
-    const handleChunk = (chunk) => {
-      buffer += chunk;
-      let idx;
-      while ((idx = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, idx).trim();
-        buffer = buffer.slice(idx + 1);
-        if (!line) continue;
-        const mu = /(?:^|\s)url=(https:\/\/[^\s"]+)/.exec(line);
-        if (mu && !ngrokUrl) {
-          ngrokUrl = mu[1].replace(/\/+$/, '');
-          log('info', `Tunnel ngrok actif : ${ngrokUrl}`);
-        }
-        if (/(?:^|\s)lvl=eror(?:\s|$)/.test(line)) {
-          const me = /err="((?:[^"\\]|\\.)*)"/.exec(line) || /msg="([^"]+)"/.exec(line);
-          ngrokLastError = (me ? me[1] : line).replace(/\\[nr]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 280);
-          log('error', `ngrok : ${ngrokLastError}`);
-        }
-      }
-      if (buffer.length > 262144) buffer = '';
-    };
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', handleChunk);
-    child.stderr.on('data', handleChunk);
-    child.on('error', (err) => { ngrokLastError = err.message; });
-    child.on('exit', (code) => {
-      if (ngrokChild === child) { ngrokChild = null; ngrokUrl = null; }
-      if (ngrokCfg.enabled && code) log('error', `Tunnel ngrok arrete (code ${code})`);
-    });
-    log('info', 'Tunnel ngrok : demarrage');
-    return true;
-  } catch (err) {
-    ngrokLastError = err.message;
-    log('error', `Lancement de ngrok impossible : ${err.message}`);
-    return false;
-  }
-}
-
-function ensureNgrokRunning() {
-  if (!ngrokCfg.enabled || !ngrokCfg.authtoken) return;
-  if (ngrokChild) return;
-  if (Date.now() - ngrokSpawnAt < 5000) return;
-  startNgrok();
-}
-
-async function waitNgrokUrl(timeoutMs) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (ngrokUrl) return ngrokUrl;
-    if (ngrokLastError) return null;
+  if (info.installed) {
+    const st = tsExec(['status', '--json']);
     try {
-      const res = await fetch(NGROK_API, { signal: AbortSignal.timeout(700) });
-      if (res.ok) {
-        const data = await res.json();
-        const t = (data.tunnels || []).find((x) => typeof x.public_url === 'string' && x.public_url.startsWith('https://'));
-        if (t) { ngrokUrl = t.public_url.replace(/\/+$/, ''); return ngrokUrl; }
-      }
-    } catch (_) { /* API locale pas encore prete */ }
-    await new Promise((r) => setTimeout(r, 400));
+      const j = JSON.parse(st.out);
+      info.connected = j.BackendState === 'Running';
+      info.host = j.Self && j.Self.DNSName ? String(j.Self.DNSName).replace(/\.$/, '') : null;
+    } catch (_) { info.error = 'Tailscale ne répond pas'; }
+    if (info.connected && info.host) {
+      const fsOut = tsExec(['funnel', 'status', '--json']);
+      try {
+        const cfg = JSON.parse(fsOut.out);
+        for (const port of [HTTPS_PORT, LEGACY_HTTPS_PORT]) {
+          const key = `${info.host}:${port}`;
+          const web = cfg && cfg.Web ? cfg.Web[key] : null;
+          const proxy = web && web.Handlers && web.Handlers['/'] ? String(web.Handlers['/'].Proxy || '') : '';
+          if (proxy && proxy.includes(`:${PORT}`)) {
+            info.active = true;
+            info.port = port;
+            info.url = port === 443 ? `https://${info.host}` : `https://${info.host}:${port}`;
+            info.urlWithToken = httpsUrlWithToken(info.url);
+            break;
+          }
+        }
+      } catch (_) { /* pas de configuration Funnel */ }
+    }
   }
-  return ngrokUrl;
+  httpsCache = { at: now, data: info };
+  return info;
 }
 
 // En HTTPS public, le jeton d'acces devient obligatoire (comme pour l'acces depuis Internet).
@@ -1268,48 +1194,38 @@ function enablePublicTokenIfNeeded() {
   if (changed && !ENV_TOKEN) saveConfig();
 }
 
-async function setupNgrokTunnel(opts) {
-  const options = opts && typeof opts === 'object' ? opts : {};
-  if (typeof options.authtoken === 'string' && options.authtoken.trim()) {
-    ngrokCfg.authtoken = options.authtoken.trim();
-    saveRouteSyncConfig({ ngrokAuthtoken: ngrokCfg.authtoken });
+async function setupHttpsForPhone() {
+  let ts = httpsStatus(true);
+  if (!ts.installed) {
+    return { ok: false, reason: 'not_installed', message: "Tailscale n'est pas installé sur ce PC.", help: 'Installez Tailscale (tailscale.com/download), connectez-vous, puis relancez.' };
   }
-  if (typeof options.domain === 'string') {
-    ngrokCfg.domain = normalizeNgrokDomain(options.domain);
-    saveRouteSyncConfig({ ngrokDomain: ngrokCfg.domain });
+  if (!ts.connected) {
+    return { ok: false, reason: 'not_connected', message: "Tailscale n'est pas connecté.", help: 'Ouvrez Tailscale et connectez-vous avec votre compte, puis relancez.' };
   }
-  if (!fs.existsSync(NGROK_EXE)) {
-    if (process.platform === 'win32' && fs.existsSync(NGROK_INSTALL_SCRIPT)) {
-      runPs(`Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${NGROK_INSTALL_SCRIPT}' -Wait`, 240000);
+  // Ancienne configuration sur le port 8443 : on passe sur le port 443 (lien sans numero de port).
+  if (ts.active && ts.port !== HTTPS_PORT) {
+    tsExec(['funnel', '--bg', `--https=${HTTPS_PORT}`, String(PORT)], 20000);
+    const upgraded = httpsStatus(true);
+    if (upgraded.active && upgraded.port === HTTPS_PORT) {
+      tsExec(['funnel', `--https=${ts.port}`, 'off'], 8000);
+      ts = httpsStatus(true);
     }
-    if (!fs.existsSync(NGROK_EXE)) {
-      return { ok: false, reason: 'not_installed', message: "ngrok n'est pas installé.", help: "Relancez : RouteSync l'installe automatiquement (une autorisation Windows peut s'afficher)." };
+  }
+  if (!ts.active) {
+    const r = tsExec(['funnel', '--bg', `--https=${HTTPS_PORT}`, String(PORT)], 20000);
+    const m = (r.out || '').match(/https:\/\/login\.tailscale\.com\/f\/funnel[^\s"']*/);
+    const after = httpsStatus(true);
+    if (!(after.active && after.url) && m) {
+      return { ok: false, reason: 'funnel_disabled', enableUrl: m[0], message: 'Activez Funnel pour ce PC dans Tailscale (un clic), puis relancez.', help: m[0] };
     }
-  }
-  if (!ngrokCfg.authtoken) {
-    return {
-      ok: false,
-      reason: 'need_token',
-      message: 'Authtoken ngrok requis.',
-      signupUrl: 'https://dashboard.ngrok.com/signup',
-      tokenUrl: 'https://dashboard.ngrok.com/get-started/your-authtoken',
-      help: "Créez un compte ngrok gratuit, copiez votre authtoken, collez-le ci-dessous puis relancez.",
-    };
-  }
-  ngrokCfg.enabled = true;
-  saveRouteSyncConfig({ ngrokEnabled: true });
-  if (ngrokChild && ngrokLastError) stopNgrok();
-  if (!ngrokChild) startNgrok();
-  const url = await waitNgrokUrl(12000);
-  if (!url) {
-    const err = ngrokLastError || 'Le tunnel ngrok ne démarre pas.';
-    stopNgrok();
-    ngrokCfg.enabled = false;
-    saveRouteSyncConfig({ ngrokEnabled: false });
-    return { ok: false, reason: 'error', message: err };
+    if (!(after.active && after.url)) {
+      return { ok: false, reason: 'error', message: 'Activation HTTPS impossible.', help: (r.out || '').trim().slice(0, 300) };
+    }
+    ts = after;
   }
   enablePublicTokenIfNeeded();
-  return { ok: true, reason: 'active', baseUrl: url, url: `${url}/${access.token ? `?token=${encodeURIComponent(access.token)}` : ''}`, message: `Tunnel ngrok actif : ${url}` };
+  const base = ts.port === 443 ? `https://${ts.host}` : `https://${ts.host}:${ts.port}`;
+  return { ok: true, reason: 'active', baseUrl: base, url: httpsUrlWithToken(base), message: `HTTPS actif : ${base}` };
 }
 
 function buildDiag() {
@@ -1335,7 +1251,7 @@ function buildDiag() {
       autostartEnabled: TELEM_AUTOSTART,
       stoppedByUser: telemetryStoppedByUser,
     },
-    https: ngrokStatus(),
+    https: httpsStatus(false),
     status: state.status,
     game: {
       connected: state.game.connected,
@@ -1598,16 +1514,20 @@ async function runSetup() {
   if (!telemOk && !telemDetail) telemDetail = 'Lecteur de télémétrie introuvable (réinstallez RouteSync)';
   add('telemetry', 'Lecteur de télémétrie intégré', readerFound && telemOk, telemDetail);
 
-  // 4) Acces depuis Internet / HTTPS pour installer sur le telephone (Chrome) : tunnel ngrok.
-  let httpsResult = { ok: false, reason: 'need_token', message: 'Authtoken ngrok requis.' };
+  // 4) HTTPS pour installer l'application sur le telephone (Chrome) via Tailscale Funnel.
+  //    Si Tailscale manque, installation silencieuse par winget (une autorisation Windows peut s'afficher).
+  let httpsResult = { ok: false, reason: 'not_installed', message: 'Tailscale non installé' };
   try {
-    httpsResult = await setupNgrokTunnel({});
+    if (!fs.existsSync(TAILSCALE_EXE) && process.platform === 'win32') {
+      runPs("Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','winget install --id Tailscale.Tailscale --exact --silent --accept-package-agreements --accept-source-agreements' -Wait", 240000);
+    }
+    httpsResult = await setupHttpsForPhone();
   } catch (err) { httpsResult = { ok: false, reason: 'error', message: err.message }; }
   let httpsDetail;
   if (httpsResult.ok) httpsDetail = `${httpsResult.message} — sur le téléphone (Chrome) : ouvrez ${httpsResult.url} puis menu ⋮ → « Installer l'application »`;
-  else if (httpsResult.reason === 'need_token') httpsDetail = "Tunnel ngrok : ouvrez Paramètres → Installer sur le téléphone (Chrome), copiez votre authtoken ngrok (compte gratuit) et cliquez « Démarrer le tunnel ngrok ».";
+  else if (httpsResult.reason === 'funnel_disabled') httpsDetail = `À activer une fois (un clic) : ${httpsResult.enableUrl}`;
   else httpsDetail = `${httpsResult.message}${httpsResult.help ? ` ${httpsResult.help}` : ''}`;
-  add('https', 'Accès Internet / Installer sur le téléphone (Chrome)', httpsResult.ok, httpsDetail);
+  add('https', 'Installer sur le téléphone (Chrome, HTTPS)', httpsResult.ok, httpsDetail);
 
   // 5) Session de jeu en cours
   const gameRunning = /eurotrucks2|amtrucks/i.test(runPs('(Get-Process eurotrucks2,amtrucks -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName)'));
@@ -2018,22 +1938,10 @@ async function handleRequest(req, res) {
 
   if (pathname === '/api/https/setup') {
     if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
-    let body = {};
-    try { body = await readBody(req); } catch (_) { body = {}; }
     let result;
-    try { result = await setupNgrokTunnel(body || {}); } catch (err) { result = { ok: false, reason: 'error', message: err.message }; }
-    log('info', `Tunnel ngrok : ${result.ok ? `actif (${result.baseUrl})` : `${result.reason} (${result.message})`}`);
+    try { result = await setupHttpsForPhone(); } catch (err) { result = { ok: false, reason: 'error', message: err.message }; }
+    log('info', `HTTPS telephone : ${result.ok ? `actif (${result.baseUrl})` : `${result.reason} (${result.message})`}`);
     sendJson(req, res, 200, result);
-    return;
-  }
-
-  if (pathname === '/api/https/stop') {
-    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
-    ngrokCfg.enabled = false;
-    saveRouteSyncConfig({ ngrokEnabled: false });
-    stopNgrok();
-    log('info', 'Tunnel ngrok arrete');
-    sendJson(req, res, 200, { ok: true });
     return;
   }
 
@@ -2143,13 +2051,10 @@ server.listen(PORT, HOST, () => {
   ensureRoads();
   pollTelemetry();
   setInterval(pollTelemetry, 250);
-  ensureNgrokRunning();
-  setInterval(ensureNgrokRunning, 8000);
   scheduleUpdateJobs();
 });
 
 process.on('exit', () => {
-  try { stopNgrok(); } catch (_) { /* rien */ }
   try { stopTelemetryReader(); } catch (_) { /* rien */ }
   try { if (trail.dirty) saveTrail(); } catch (_) { /* rien */ }
 });
