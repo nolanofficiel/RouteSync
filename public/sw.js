@@ -2,7 +2,7 @@
  * Les donnees live (/api/*, /ws) et les tuiles (/tiles/*) ne sont jamais mises en cache.
  * Le service worker ne s'active qu'en HTTPS ou sur localhost (contexte securise).
  */
-const CACHE = 'routesync-shell-v20';
+const CACHE = 'routesync-shell-v21';
 const SHELL = [
   '/',
   '/index.html',

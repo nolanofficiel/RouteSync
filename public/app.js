@@ -186,6 +186,9 @@
       attributionControl: false,
       zoomSnap: 1,
       zoomDelta: 1,
+      // Pincement au-dela du zoom max : on bloque au lieu de depasser puis revenir
+      // (le rebond faisait disparaitre les tuiles et noircissait la carte).
+      bounceAtZoomLimits: false,
       maxBounds: worldBounds.pad(0.08),
       maxBoundsViscosity: 0.9,
       keyboard: false,
