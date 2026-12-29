@@ -721,6 +721,13 @@
   /* ===================== Demarrage ===================== */
 
   async function boot() {
+    // Version du serveur affichee dans l'ecran de connexion (ex. ETS2 GPS v1.0.1).
+    fetch('/api/ping', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (info && info.serverVersion && $('app-version')) $('app-version').textContent = `· ETS2 GPS v${info.serverVersion}`;
+      })
+      .catch(() => { /* version masquee */ });
     applyPrefs();
     $('recenter').classList.toggle('is-on', follow);
     try {
