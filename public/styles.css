@@ -337,6 +337,33 @@ body[data-status="stale"] .status-chip .dot { background: var(--red); }
 .tool:hover, .tool:focus-visible { background: var(--panel-2); border-color: var(--line-2); outline: none; }
 .tool.is-on { border-color: var(--amber); color: var(--amber-2); }
 
+/* ===================== Legende des traces ===================== */
+
+.map-legend {
+  position: absolute;
+  z-index: 6;
+  top: calc(192px + var(--safe-top));
+  left: calc(14px + var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(12, 15, 18, 0.8);
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--txt);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.map-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.map-legend span[hidden] { display: none; }
+.map-legend .lg { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+.lg-route { background: #3da5ff; box-shadow: 0 0 6px rgba(61, 165, 255, 0.8); }
+.lg-trail { background: #ffd23f; box-shadow: 0 0 6px rgba(255, 210, 63, 0.7); }
+
 /* ===================== Bandeau pause ===================== */
 
 .pause-banner {
@@ -740,6 +767,7 @@ body.panels-hidden .side-col { display: none; }
   .side-col { top: calc(46px + var(--safe-top)); width: 270px; gap: 7px; }
   .map-tools { right: calc(14px + var(--safe-right) + 278px); bottom: calc(12px + var(--safe-bottom)); }
   body.panels-hidden .map-tools { right: calc(14px + var(--safe-right)); }
+  .map-legend { top: calc(128px + var(--safe-top)); padding: 4px 7px; font-size: 9.5px; gap: 3px; }
   .kv.opt { display: none; }
   .card { padding: 8px 10px 9px; border-radius: 12px; }
   .nav-card { width: 300px; padding: 8px 11px 9px; }
@@ -773,6 +801,7 @@ body.panels-hidden .side-col { display: none; }
   .limit-sign { width: 40px; height: 40px; border-width: 5px; font-size: 14px; }
   .gear-box strong { font-size: 14px; }
   .map-tools { top: calc(54px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); }
+  .map-legend { top: calc(162px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 4px 7px; font-size: 9.5px; gap: 3px; }
   .tool { width: 38px; height: 38px; font-size: 19px; }
   .pause-banner { top: auto; bottom: calc(60% + 8px); padding: 6px 12px; }
   .pause-banner span { display: none; }

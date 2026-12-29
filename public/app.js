@@ -103,6 +103,14 @@
   let follow = prefs.follow;
   let firstFixDone = false;
   let mapReady = false;
+  let routeLine = null;
+  let trailLine = null;
+  const trailData = { version: 0, count: 0, segments: [] };
+  let routeViewVersion = -1;
+  let trailFetching = false;
+  let trailRetryAt = 0;
+  let routeFetching = false;
+  let routeRetryAt = 0;
 
   // Meme projection que ETS2-map-toolkit : monde dans [-512..0] x [0..512] (CRS.Simple).
   function toLatLng(x, z) {
@@ -143,6 +151,13 @@
     }).addTo(map);
 
     cityLabelLayer = L.layerGroup().addTo(map);
+    // Trace jaune (deja parcouru) puis trace bleu (itineraire) : sous les marqueurs.
+    trailLine = L.polyline([], {
+      color: '#ffd23f', weight: 5, opacity: 0.85, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
+    }).addTo(map);
+    routeLine = L.polyline([], {
+      color: '#3da5ff', weight: 6, opacity: 0.95, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
+    }).addTo(map);
     map.setView([-250, 256], 5);
 
     map.on('dragstart', () => { if (follow) setFollow(false); });
@@ -257,6 +272,120 @@
     }
   }
 
+  /* ===================== Trace bleu (itineraire) et jaune (parcouru) ===================== */
+
+  // Les deux traces viennent du serveur : positions reelles enregistrees (jaune) et
+  // itineraire routier calcule sur le reseau ETS2 (bleu). Rien n'est invente ici.
+  function drawTrail() {
+    if (!trailLine) return;
+    trailLine.setLatLngs(trailData.segments.map((seg) => seg.map((p) => toLatLng(p[0], p[1]))));
+    updateLegend();
+  }
+
+  function updateLegend() {
+    const el = $('map-legend');
+    if (!el) return;
+    const trailShown = trailData.segments.some((seg) => seg.length > 1);
+    const routeShown = Boolean(routeLine && routeLine.getLatLngs().length > 1 && state && state.live && state.job && state.job.active);
+    el.hidden = !(trailShown || routeShown);
+    const liRoute = $('legend-route');
+    const liTrail = $('legend-trail');
+    if (liRoute) liRoute.hidden = !routeShown;
+    if (liTrail) liTrail.hidden = !trailShown;
+  }
+
+  async function fetchTrail() {
+    if (trailFetching) return;
+    trailFetching = true;
+    try {
+      const data = await apiGet('/api/trail');
+      if (data && Array.isArray(data.segments)) {
+        trailData.version = Number(data.version) || 0;
+        trailData.count = Number(data.count) || 0;
+        trailData.segments = data.segments
+          .map((seg) => (Array.isArray(seg) ? seg.filter((p) => Array.isArray(p) && p.length >= 2).map((p) => [Number(p[0]), Number(p[1])]) : []))
+          .filter((seg) => seg.length > 0);
+        trailRetryAt = 0;
+        drawTrail();
+      }
+    } catch (_) {
+      trailRetryAt = Date.now() + 4000;
+    } finally {
+      trailFetching = false;
+    }
+  }
+
+  async function fetchRoute() {
+    if (routeFetching) return;
+    routeFetching = true;
+    try {
+      const data = await apiGet('/api/route');
+      if (data) {
+        routeViewVersion = Number(data.version) || 0;
+        routeRetryAt = 0;
+        if (routeLine) {
+          if (Array.isArray(data.points) && data.points.length >= 2) {
+            routeLine.setLatLngs(data.points.map((p) => toLatLng(p[0], p[1])));
+          } else {
+            routeLine.setLatLngs([]);
+          }
+        }
+        updateLegend();
+      }
+    } catch (_) {
+      routeRetryAt = Date.now() + 3000;
+    } finally {
+      routeFetching = false;
+    }
+  }
+
+  // Synchronise les deux traces avec l'etat recu (WebSocket / REST).
+  function syncTracks(s) {
+    // --- Jaune : chemin deja parcouru (enregistre par le serveur a partir des positions reelles)
+    if (s.trailVersion != null && s.trailVersion !== trailData.version && Date.now() >= trailRetryAt) {
+      const last = trailData.segments[trailData.segments.length - 1];
+      const p = Array.isArray(s.trailLast) ? [Number(s.trailLast[0]), Number(s.trailLast[1])] : null;
+      const validPoint = p && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+      if (validPoint && s.trailCount === trailData.count + 1 && s.trailSegments === trailData.segments.length) {
+        // Point suivant dans le meme segment.
+        if (last && trailData.segments.length) {
+          const lp = last[last.length - 1];
+          if (Math.hypot(p[0] - lp[0], p[1] - lp[1]) > 800) trailData.segments.push([p]);
+          else last.push(p);
+        } else {
+          trailData.segments.push([p]);
+        }
+        trailData.count = s.trailCount;
+        trailData.version = s.trailVersion;
+        drawTrail();
+      } else if (validPoint && s.trailCount === trailData.count + 1 && s.trailSegments === trailData.segments.length + 1) {
+        // Teleportation / nouvelle zone : le serveur a ouvert un nouveau segment.
+        trailData.segments.push([p]);
+        trailData.count = s.trailCount;
+        trailData.version = s.trailVersion;
+        drawTrail();
+      } else {
+        fetchTrail();
+      }
+    }
+
+    // --- Bleu : itineraire calcule vers la destination (uniquement pendant une livraison active)
+    const jobActive = Boolean(s.live && s.job && s.job.active && s.job.destX != null && s.job.destZ != null);
+    if (s.routeVersion != null && s.routeVersion !== routeViewVersion && Date.now() >= routeRetryAt) {
+      if (!jobActive) {
+        routeViewVersion = s.routeVersion;
+        if (routeLine) routeLine.setLatLngs([]);
+        updateLegend();
+      } else {
+        fetchRoute();
+      }
+    }
+    if (routeLine && !jobActive && routeLine.getLatLngs().length) {
+      routeLine.setLatLngs([]);
+      updateLegend();
+    }
+  }
+
   /* ===================== Rendu de l'etat ===================== */
 
   let state = null;
@@ -314,6 +443,7 @@
     renderOverlay(s);
     updateTruckMarker(s);
     updateDestMarker(s);
+    syncTracks(s);
     renderEvent(s);
   }
 
@@ -740,6 +870,8 @@
     if (follow && state && state.live && state.position) {
       map.setView(toLatLng(state.position.x, state.position.z), 7);
     }
+    updateLegend();
+    fetchTrail();
     await fetchState();
     connectWs();
   }

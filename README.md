@@ -111,20 +111,23 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 
 | Zone | Contenu (100 % télémétrie réelle) |
 | --- | --- |
-| Carte | Carte ETS2 officielle (tuiles `ETS2-map-toolkit`), marqueur camion orienté, marqueur destination de la livraison active, étiquettes de villes. |
+| Carte | Carte ETS2 officielle (tuiles `ETS2-map-toolkit`), marqueur camion orienté, marqueur destination de la livraison active, étiquettes de villes, **tracé bleu** de l'itinéraire et **tracé jaune** du chemin déjà parcouru (légende en haut à gauche). |
 | Bloc vitesse | Vitesse (km/h), limitation affichée par le jeu (panneau), rapport engagé, régulateur (vitesse de consigne). |
-| Navigation | Destination (ville + entreprise), distance restante, temps estimé, badge `GPS ACTIF`. La prochaine instruction de virage n'est **pas fournie par le SDK** : elle est indiquée « indisponible ». Aucun faux tracé d'itinéraire n'est dessiné. |
+| Navigation | Destination (ville + entreprise), distance restante, temps estimé, badge `GPS ACTIF`. **Tracé bleu** : itinéraire routier calculé par le serveur depuis la position du camion jusqu'à la ville de destination, sur le réseau routier réel d'ETS2 (le SDK ne fournit pas la polyligne du GPS du jeu). **Tracé jaune** : positions réelles déjà parcourues, enregistrées en continu et conservées entre les sessions. La prochaine instruction de virage n'est **pas fournie par le SDK** : elle est indiquée « indisponible ». |
 | Livraison | Cargaison, trajet ville de départ → destination, destinataire, distance restante, temps restant estimé, échéance (heure du jeu), temps avant échéance, récompense, masse, distance prévue, dommages cargaison, départ. Sans mission : **« Aucune livraison en cours »**. |
 | Camion | Marque/modèle, immatriculation, moteur en marche/arrêté, carburant (jauge, litres/capacité), régime, rapport, régulateur, remorque, compteur, vitesse. |
 | États | `JEU DÉCONNECTÉ` (jeu fermé / plugin inactif), `JEU EN PAUSE` (bandeau, données figées réelles), `DONNÉES INDISPONIBLES` (jeu figé ou serveur de télémétrie injoignable), reconnexion automatique. |
 | Événements | Toast réel à la fin d'une livraison (revenu, distance, dommages) ou annulation (pénalité), puis les anciennes données disparaissent. |
 
 **Limites honnêtes du SDK SCS** (voir [docs/AUDIT.md](docs/AUDIT.md)) : pas d'instruction de virage, pas de polyligne
-d'itinéraire, pas de nom du modèle de remorque via le plugin actuel. Ces éléments restent affichés « indisponible ».
+d'itinéraire fournie par le jeu, pas de nom du modèle de remorque via le plugin actuel. Le tracé bleu est donc **calculé**
+sur le réseau routier ETS2 (routes et géométrie réelles du jeu, données `TruckNav-Maps`) : il suit les routes mais peut
+différer légèrement de l'itinéraire choisi par le GPS interne du jeu. La distance restante et le temps estimé, eux,
+viennent directement du jeu.
 
 ## 6. Paramètres, PWA et sécurité
 
-- **Paramètres** (`/settings.html`) : état jeu/plugin/serveur de télémétrie, adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), démarrage automatique Windows, journal technique.
+- **Paramètres** (`/settings.html`) : état jeu/plugin/serveur de télémétrie, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
 - **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA, le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
 - **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; port 31377 limité au sous-réseau local par le pare-feu.
 - **Jeton d'accès** : définir `ETS2_GPS_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
@@ -164,6 +167,9 @@ d'itinéraire, pas de nom du modèle de remorque via le plugin actuel. Ces élé
 | WS | `/ws` | Flux temps réel : même objet que `/api/state`, poussé à chaque changement (heartbeat 1 s). |
 | GET | `/api/diag` | Diagnostic : réseau, télémétrie, jeu, sécurité, démarrage auto, journal (40 dernières entrées). |
 | GET | `/api/cities` | Villes ETS2 (388) + métadonnées de la carte. |
+| GET | `/api/route` | Tracé bleu : points `[x, z]` de l'itinéraire calculé (camion → destination), version, état du réseau routier. |
+| GET | `/api/trail` | Tracé jaune : segments `[x, z]` du chemin déjà parcouru (positions réelles enregistrées). |
+| POST | `/api/trail/clear` | Efface le tracé jaune enregistré. |
 | GET | `/tiles/{z}/{x}/{y}.png` | Tuiles de la carte ETS2 (cache `.cache/tiles`). |
 | POST | `/api/ping` | Test de communication (renvoie l'IP vue par le serveur). |
 | POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin, configure et lance le serveur de télémétrie ; renvoie la liste des étapes. |
@@ -180,12 +186,14 @@ d'itinéraire, pas de nom du modèle de remorque via le plugin actuel. Ces élé
 | « DONNÉES INDISPONIBLES » + port 31377 | Serveur de télémétrie arrêté : le serveur compagnon le relance ; sinon lancez `TruckSimGPS_Server.exe` (menu Démarrer) et consultez Paramètres → Journal. |
 | Téléphone : page inaccessible | Même Wi-Fi ? Pare-feu Windows port 2000 ? Bonne IP (Paramètres → Téléphone & réseau) ? |
 | Carte sans tuiles | Le premier affichage d'une zone télécharge les tuiles depuis GitHub (Internet requis une fois, puis cache local `.cache/tiles`). |
+| Tracé bleu absent pendant une livraison | Le réseau routier ETS2 se télécharge une seule fois (~62 Mo, cache `.cache/roads`, état visible dans Paramètres → Réseau routier ETS2). Sans Internet, l'itinéraire calculé reste indisponible ; distance et temps du jeu restent affichés. Le tracé réapparaît dès que le réseau est prêt. |
 | Plugin non détecté par le serveur de télémétrie | Les DLL doivent être exactement celles de `tools/trucksim/plugins` (MD5 vérifiés par le serveur). |
 
 ## 9. Structure du projet
 
 ```
-server.js                  Serveur compagnon (HTTP, WebSocket, normalisation, sécurité)
+server.js                  Serveur compagnon (HTTP, WebSocket, normalisation, sécurité, traces)
+roads.js                   Calcul d'itinéraire sur le réseau routier ETS2 (graphe + A*)
 public/                    Application web (PWA)
   index.html, styles.css, app.js           Écran GPS
   settings.html, settings.css, settings.js Page Paramètres
@@ -203,6 +211,8 @@ installer/ets2-gps.iss     Script Inno Setup de l'installateur Windows
 installer/launch.vbs       Raccourci « ETS2 GPS » : démarre le serveur puis ouvre le navigateur
 docs/AUDIT.md, docs/ARCHITECTURE.md        Audit technique et architecture
 .cache/tiles/              Cache des tuiles (généré)
+.cache/roads/              Réseau routier ETS2 téléchargé une fois (généré)
+.cache/trail.json          Tracé jaune enregistré : chemin déjà parcouru (généré)
 dist/                      Fichiers produits par npm run build (généré)
 ```
 
@@ -236,5 +246,6 @@ npm run release                       # push + tag v1.0.1 + release GitHub + fic
 - **TruckSim-GPS/trucksim-gps-plugin** — plugin `trucksim-gps-telemetry.dll` (MIT), © TruckSim-GPS / RenCloud (scs-sdk-plugin).
 - **Jonesyj83/trucksim-gps-server** — TruckSim GPS Telemetry Server 1.2.0 (GPL-3.0).
 - **nulijiazaizhong/ETS2-map-toolkit** — tuiles de la carte ETS2 (code MIT, carte © SCS Software).
+- **Rares-Muntean/TruckNav-Maps** — réseau routier ETS2 (`graph.bin`, `geometry.bin` : routes et géométrie réelles du jeu) utilisé pour calculer le tracé bleu ; téléchargé une fois puis mis en cache.
 - **Leaflet** 1.9.4 (BSD-2-Clause).
 - Carte et données du jeu : © SCS Software. Ce projet est un outil compagnon non officiel.

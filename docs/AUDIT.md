@@ -42,7 +42,7 @@ Documentation officielle SCS : [A look on the technical side – Telemetry SDK](
 | Carburant, capacité, régulateur, moteur | Oui | `truck.fuel`, `truck.fuelCapacity`, `truck.cruiseControlOn/Speed`, `truck.engineOn` |
 | Remorque attachée | Oui (nom/marque souvent vides selon la remorque) | `trailers[].attached/name/brand/licensePlate/cargoDamage` |
 | **Prochaine instruction de virage** | **Non : absente du SDK** | — (affiché « indisponible ») |
-| **Tracé complet de l'itinéraire (polyligne)** | **Non : absent du SDK** | — (aucun faux tracé dessiné ; la destination est placée aux coordonnées réelles de la ville issue des données ETS2) |
+| **Tracé complet de l'itinéraire (polyligne)** | **Non : absent du SDK** → **calculé par nos soins** | Tracé bleu calculé sur le réseau routier réel d'ETS2 (`roads.js`, graphe `TruckNav-Maps`, A* du camion à la ville de destination) ; tracé jaune = positions réelles déjà parcourues, enregistrées par le serveur. La destination est placée aux coordonnées réelles de la ville (données ETS2). |
 
 ## 4. Carte ETS2
 
@@ -53,7 +53,7 @@ Documentation officielle SCS : [A look on the technical side – Telemetry SDK](
 
 ## 5. Limites et choix assumés
 
-1. **Pas de faux itinéraire** : le SDK ne donne pas la polyligne suivie par le GPS du jeu. La carte affiche les routes réelles ETS2, le camion, la destination et les métriques de navigation du jeu. Aucune ligne pointillée « à vol d'oiseau » n'est présentée comme l'itinéraire du jeu.
+1. **Itinéraire calculé, pas celui du GPS du jeu** : le SDK ne donne pas la polyligne suivie par le GPS interne. Le tracé bleu est calculé sur le réseau routier réel d'ETS2 (routes, bretelles, carrefours du jeu) : il suit les routes mais peut différer légèrement du choix du GPS du jeu. Aucune ligne « à vol d'oiseau » n'est présentée comme l'itinéraire. Le tracé jaune est la trace réelle des positions déjà parcourues (aucune position inventée, aucun point en pause). Si le réseau routier n'est pas disponible, aucun tracé bleu n'est dessiné.
 2. **Pas de prochaine instruction** : mention honnête « indisponible (non fournie par le jeu) ».
 3. **PWA / écran maintenu allumé sur téléphone** : les navigateurs exigent HTTPS (ou localhost) pour le service worker, l'invite d'installation et l'API Screen Wake Lock. En HTTP local, l'application reste pleinement utilisable (plein écran, ajout à l'écran d'accueil selon le navigateur) ; HTTPS est disponible via `TLS_CERT`/`TLS_KEY` ou un reverse proxy.
 4. **Détection « Données indisponibles »** : le jeu est considéré figé si aucune donnée ne change pendant plus de 2,5 minutes de jeu (min. 10 s réelles) hors pause ; l'état « Jeu en pause » reste prioritaire.

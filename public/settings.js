@@ -185,6 +185,15 @@
     $('d-telemurl').textContent = t.url || '—';
     setClassVal($('d-err'), t.lastError || 'Aucune', t.lastError ? 'ko' : '');
 
+    // Reseau routier ETS2 (calcul du trace bleu) et trace parcouru (jaune)
+    const rd = diag.roads || {};
+    if (rd.loaded) setClassVal($('d-roads'), `Prêt · ${(rd.edges || 0).toLocaleString('fr-FR')} routes`, 'ok');
+    else if (rd.downloading) setClassVal($('d-roads'), `Téléchargement…${rd.progress != null ? ` ${rd.progress} %` : ''}`, 'warn');
+    else if (rd.error) setClassVal($('d-roads'), `Indisponible (${rd.error}) — nouvel essai automatique`, 'ko');
+    else setClassVal($('d-roads'), 'En attente de chargement', 'warn');
+    const tr = diag.trail || {};
+    $('trail-note').textContent = tr.count ? `${tr.count} points enregistrés.` : 'Aucun trajet enregistré pour le moment.';
+
     // Reseau
     renderUrls(diag);
     $('d-port').textContent = String(diag.port);
@@ -316,6 +325,25 @@
         ? "Jeton d'accès requis : renseignez-le ci-dessous."
         : `Échec de la communication : ${err.message}`;
       out.className = 'v ko';
+    }
+  });
+
+  // Effacer le trace jaune (chemin deja parcouru).
+  $('btn-clear-trail').addEventListener('click', async () => {
+    const note = $('trail-note');
+    const btn = $('btn-clear-trail');
+    btn.disabled = true;
+    try {
+      await api('/api/trail/clear', { method: 'POST', body: '{}' });
+      note.textContent = 'Tracé parcouru effacé.';
+      note.className = 'v ok';
+      logsKey = '';
+      refreshDiag();
+    } catch (err) {
+      note.textContent = `Effacement impossible : ${err.message}`;
+      note.className = 'v ko';
+    } finally {
+      btn.disabled = false;
     }
   });
 

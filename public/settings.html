@@ -58,6 +58,7 @@
         <div class="kv"><span class="k">Serveur de télémétrie</span><span class="v" id="d-telem">—</span></div>
         <div class="kv"><span class="k">Adresse du serveur de télémétrie</span><span class="v mono" id="d-telemurl">—</span></div>
         <div class="kv"><span class="k">Dernière erreur</span><span class="v" id="d-err">Aucune</span></div>
+        <div class="kv"><span class="k">Réseau routier ETS2 (tracé bleu)</span><span class="v" id="d-roads">—</span></div>
       </div>
       <p class="set-note">Le serveur de télémétrie TruckSim GPS lit la mémoire partagée du plugin installé dans le jeu. Le serveur compagnon le relance automatiquement s'il s'arrête.</p>
     </section>
@@ -91,6 +92,10 @@
       <div class="set-row">
         <button id="btn-install" class="btn btn-small" type="button" hidden>Installer l'application (PWA)</button>
         <span id="install-note" class="set-dim"></span>
+      </div>
+      <div class="set-row">
+        <button id="btn-clear-trail" class="btn btn-small btn-ghost" type="button">Effacer le tracé parcouru (jaune)</button>
+        <span id="trail-note" class="set-dim"></span>
       </div>
     </section>
 

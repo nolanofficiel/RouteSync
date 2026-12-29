@@ -22,6 +22,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
+const roads = require('./roads.js');
 
 // La version vient de package.json (ex. "1.0.0") : c'est elle que la mise a jour
 // automatique compare avec le dernier tag publie sur GitHub (ex. v1.0.1).
@@ -35,6 +36,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
 const ETS2_DATA_DIR = path.join(DATA_DIR, 'ets2');
 const TILE_CACHE_DIR = path.join(__dirname, '.cache', 'tiles');
+const ROADS_DIR = path.join(__dirname, '.cache', 'roads');
+const TRAIL_FILE = path.join(__dirname, '.cache', 'trail.json');
 const MAP_VERSION = process.env.ETS2_MAP_VERSION || '1.62';
 const TELEMETRY_URL = process.env.TELEMETRY_URL || 'http://127.0.0.1:31377/api/ets2/telemetry';
 const TOKEN = String(process.env.ETS2_GPS_TOKEN || '').trim();
@@ -440,6 +443,182 @@ function buildState(raw, meta) {
   return base;
 }
 
+/* ===================== Trace parcouru (jaune) et itineraire (bleu) ===================== */
+
+const TRAIL_MIN_STEP = 15; // unites monde entre deux points enregistres
+const TRAIL_MAX_POINTS = 30000; // limite memoire / taille du fichier
+const TRAIL_JUMP = 800; // saut plus grand = teleportation -> nouveau segment
+const ROUTE_MOVE = 120; // le camion a assez bouge -> trace bleu recalcule
+const ROUTE_REFRESH_MS = 15000;
+
+const trail = { version: 0, segments: [], count: 0, loaded: false, dirty: false, lastSaveAt: 0, lastAdded: null };
+
+function loadTrail() {
+  if (trail.loaded) return;
+  trail.loaded = true;
+  const data = readJson(TRAIL_FILE);
+  if (!data || !Array.isArray(data.segments)) return;
+  const segs = [];
+  let count = 0;
+  for (const seg of data.segments) {
+    if (!Array.isArray(seg)) continue;
+    const clean = [];
+    for (const p of seg) {
+      if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 1e6 && Math.abs(p[1]) < 1e6) {
+        clean.push([round(p[0], 1), round(p[1], 1)]);
+      }
+    }
+    if (clean.length) { segs.push(clean); count += clean.length; }
+  }
+  trail.segments = segs;
+  trail.count = count;
+  const v = Number(data.version);
+  trail.version = Number.isFinite(v) ? Math.round(v) : 1;
+}
+
+function saveTrail() {
+  if (!trail.loaded) return;
+  trail.dirty = false;
+  trail.lastSaveAt = Date.now();
+  try {
+    fs.mkdirSync(path.dirname(TRAIL_FILE), { recursive: true });
+    const tmp = `${TRAIL_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ version: trail.version, segments: trail.segments }));
+    fs.renameSync(tmp, TRAIL_FILE);
+  } catch (err) {
+    log('error', `Enregistrement du trace parcouru impossible : ${err.message}`);
+  }
+}
+
+function trimTrail() {
+  while (trail.count > TRAIL_MAX_POINTS && trail.segments.length > 1) {
+    const first = trail.segments[0];
+    const excess = trail.count - TRAIL_MAX_POINTS;
+    if (first.length <= excess) { trail.count -= first.length; trail.segments.shift(); }
+    else { first.splice(0, excess); trail.count -= excess; }
+  }
+}
+
+// Ajoute la position courante au trace jaune (uniquement sur donnees reelles actives).
+function recordTrail(pos) {
+  loadTrail();
+  const x = round(pos.x, 1);
+  const z = round(pos.z, 1);
+  const lastSeg = trail.segments[trail.segments.length - 1];
+  const last = lastSeg && lastSeg.length ? lastSeg[lastSeg.length - 1] : null;
+  if (last) {
+    const d = Math.hypot(x - last[0], z - last[1]);
+    if (d < TRAIL_MIN_STEP) return;
+    if (d > TRAIL_JUMP) trail.segments.push([[x, z]]);
+    else lastSeg.push([x, z]);
+  } else {
+    trail.segments.push([[x, z]]);
+  }
+  trail.count += 1;
+  trimTrail();
+  trail.version += 1;
+  trail.lastAdded = [x, z];
+  trail.dirty = true;
+}
+
+function clearTrail() {
+  loadTrail();
+  trail.segments = [];
+  trail.count = 0;
+  trail.version += 1;
+  trail.lastAdded = null;
+  trail.dirty = true;
+  saveTrail();
+}
+
+const navState = {
+  jobKey: '',
+  destCity: null,
+  points: null,
+  lengthUnits: null,
+  originX: null,
+  originZ: null,
+  computedAt: 0,
+  lastAttemptAt: 0,
+  routeVersion: 0,
+};
+
+function resetRoute() {
+  if (!navState.points && !navState.jobKey) return;
+  navState.jobKey = '';
+  navState.destCity = null;
+  navState.points = null;
+  navState.lengthUnits = null;
+  navState.originX = null;
+  navState.originZ = null;
+  navState.computedAt = 0;
+  navState.routeVersion += 1;
+}
+
+function ensureRoads() {
+  const st = roads.getStatus();
+  if (st.loaded || st.downloading) return;
+  roads.ensure(ROADS_DIR).then((ok) => {
+    if (ok) {
+      const s = roads.getStatus();
+      log('info', `Reseau routier ETS2 pret (${s.edges} routes, ${s.nodes} carrefours) : trace bleu actif`);
+    } else {
+      log('error', `Reseau routier ETS2 indisponible : ${roads.getStatus().error || 'erreur'}`);
+    }
+  }).catch(() => { /* deja journalise */ });
+}
+
+// Trace bleu : itineraire routier calcule du camion vers la destination de la livraison.
+function updateRoute() {
+  const job = state.live && state.job && state.job.active ? state.job : null;
+  const pos = state.live ? state.position : null;
+  if (!job || !pos || job.destX == null || job.destZ == null) {
+    resetRoute();
+    return;
+  }
+  const jobKey = [job.sourceCity || '', job.destCity || '', job.cargo || '', job.sourceCompany || '', job.destCompany || '', job.destX, job.destZ].join('|');
+  if (jobKey !== navState.jobKey) {
+    navState.jobKey = jobKey;
+    navState.destCity = job.destCity || null;
+    navState.points = null;
+    navState.lengthUnits = null;
+    navState.originX = null;
+    navState.originZ = null;
+    navState.computedAt = 0;
+    navState.routeVersion += 1;
+  }
+  if (!roads.getStatus().loaded) {
+    ensureRoads();
+    return;
+  }
+  const now = Date.now();
+  if (navState.points) {
+    const moved = Math.hypot(pos.x - navState.originX, pos.z - navState.originZ);
+    const paused = state.status === 'paused';
+    if (moved < ROUTE_MOVE && (paused || now - navState.computedAt < ROUTE_REFRESH_MS)) return;
+  }
+  if (now - navState.lastAttemptAt < 1200) return;
+  navState.lastAttemptAt = now;
+  const res = roads.route(pos.x, pos.z, job.destX, job.destZ);
+  navState.originX = pos.x;
+  navState.originZ = pos.z;
+  navState.computedAt = now;
+  let changed = false;
+  if (res && res.points.length >= 2) {
+    const p0 = navState.points && navState.points[0];
+    changed = !p0 || navState.points.length !== res.points.length || navState.lengthUnits !== res.lengthUnits
+      || Math.abs(p0[0] - res.points[0][0]) > 0.15 || Math.abs(p0[1] - res.points[0][1]) > 0.15;
+    navState.points = res.points;
+    navState.lengthUnits = res.lengthUnits;
+  } else if (navState.points) {
+    navState.points = null;
+    navState.lengthUnits = null;
+    changed = true;
+  }
+  navState.destCity = job.destCity || null;
+  if (changed) navState.routeVersion += 1;
+}
+
 /* ===================== Boucle de collecte telemetrie ===================== */
 
 const sourceMeta = { reachable: false, latencyMs: null, lastOkAt: 0, lastError: null, failures: 0 };
@@ -501,6 +680,20 @@ async function pollTelemetry() {
   const prevStatus = state.status;
   const next = buildState(raw, sourceMeta);
   state = next;
+
+  // Trace jaune (chemin parcouru) et trace bleu (itineraire) : donnees reelles uniquement.
+  trail.lastAdded = null;
+  if (state.live && state.position) {
+    recordTrail(state.position);
+  }
+  updateRoute();
+  if (trail.dirty && Date.now() - trail.lastSaveAt > 6000) saveTrail();
+  state.routeVersion = navState.routeVersion;
+  state.trailVersion = trail.version;
+  state.trailCount = trail.count;
+  state.trailSegments = trail.segments.length;
+  state.trailLast = trail.lastAdded;
+
   if (next.status !== prevStatus) {
     const labels = { connected: 'Connecte', paused: 'Jeu en pause', waiting: 'Jeu deconnecte', stale: 'Donnees indisponibles', offline: 'Source hors ligne' };
     log('info', `Etat : ${labels[next.status] || next.status}`);
@@ -730,6 +923,9 @@ function buildDiag() {
     },
     autostart: autostartStatus(),
     update: updateSummary(),
+    roads: roads.getStatus(),
+    trail: { count: trail.count, segments: trail.segments.length, version: trail.version },
+    route: { active: Boolean(navState.points), version: navState.routeVersion, destCity: navState.destCity },
     logs: LOGS.slice(-40),
   };
 }
@@ -1303,6 +1499,34 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (pathname === '/api/route') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    sendJson(req, res, 200, {
+      version: navState.routeVersion,
+      method: 'itineraire calcule sur le reseau routier ETS2',
+      destCity: navState.destCity,
+      lengthUnits: navState.lengthUnits,
+      points: navState.points,
+      roads: roads.getStatus(),
+    });
+    return;
+  }
+
+  if (pathname === '/api/trail') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    loadTrail();
+    sendJson(req, res, 200, { version: trail.version, count: trail.count, segments: trail.segments });
+    return;
+  }
+
+  if (pathname === '/api/trail/clear') {
+    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    clearTrail();
+    log('info', 'Trace parcouru efface');
+    sendJson(req, res, 200, { ok: true, version: trail.version });
+    return;
+  }
+
   if (pathname === '/api/setup') {
     if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
     if (setupBusy) { sendJson(req, res, 409, { error: 'setup_running', message: 'Installation deja en cours' }); return; }
@@ -1413,9 +1637,14 @@ server.listen(PORT, HOST, () => {
   if (!ALLOW_PUBLIC) log('info', 'Acces limite au reseau local (loopback + adresses privees)');
   if (TOKEN) log('info', "Jeton d'acces active (ETS2_GPS_TOKEN)");
   for (const url of lanUrls()) log('info', `Telephone / tablette : ${url}`);
+  ensureRoads();
   pollTelemetry();
   setInterval(pollTelemetry, 250);
   scheduleUpdateJobs();
+});
+
+process.on('exit', () => {
+  try { if (trail.dirty) saveTrail(); } catch (_) { /* rien */ }
 });
 
 process.on('unhandledRejection', (err) => log('error', `Promesse rejetee : ${err && err.message ? err.message : err}`));

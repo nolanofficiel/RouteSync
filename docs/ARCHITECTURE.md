@@ -37,7 +37,15 @@
    - active/désactive la livraison selon `gameplay.onJob` + drapeaux d'événements ;
    - applique la machine d'états ci-dessous.
 4. **Diffusion** : l'état est poussé sur `/ws` dès qu'il change (heartbeat max 1 s) et servi à la demande sur `/api/state`. Le client se reconnecte automatiquement (WebSocket) et bascule en polling REST si nécessaire (chien de garde 2,5 s).
-5. **Affichage** : `app.js` met à jour le DOM (vitesse, navigation, livraison, camion, carte) sans rechargement.
+5. **Traces (serveur)** : à chaque cycle, si les données sont réelles et actives, `recordTrail(position)` ajoute la position au **tracé jaune** (point tous les 15 unités monde, nouveau segment après un saut > 800 unités, 30 000 points max, sauvegarde différée dans `.cache/trail.json`). `updateRoute()` calcule le **tracé bleu** quand une livraison est active : `roads.route(posX, posZ, destX, destZ)` (A* sur le graphe routier ETS2 chargé en mémoire, ~2 ms), recalculé quand le camion a bougé de 120 unités ou toutes les 15 s ; converti dans le repère `x,z` de la carte et simplifié (Douglas-Peucker, 2 unités).
+6. **Affichage** : `app.js` met à jour le DOM (vitesse, navigation, livraison, camion, carte) sans rechargement. Les versions `routeVersion` / `trailVersion` (dans `state`) déclenchent `/api/route` ou `/api/trail` ; un nouveau point jaune est d'abord ajouté localement (delta `trailLast`).
+
+### Réseau routier ETS2 (`roads.js`)
+
+- Le SDK ne fournit **aucune polyligne d'itinéraire** : le tracé bleu est calculé par nos soins sur le réseau routier réel du jeu.
+- Source des données : **Rares-Muntean/TruckNav-Maps** (dossier `ets2` : `roadnetwork/graph.bin` ~18 Mo, `roadnetwork/geometry.bin` ~36 Mo, graphe v2, 364 252 routes, 200 527 carrefours). Téléchargé **une seule fois** (archive ~62 Mo, SHA-256 vérifié via `maps-manifest.json`), seuls les deux fichiers de routes sont extraits dans `.cache/roads/`, puis chargés en mémoire (~60 ms).
+- Projection : `lon = x/R·180/π`, `lat = (2·atan(e^(−z/R)) − π/2)·180/π` avec `R = 300 000` (identique à TruckNav) ; conversion inverse pour revenir au repère `x, z` de la carte. Vérifié : la position réelle du camion à Köln tombe à ~20 unités d'un carrefour du graphe ; Köln → Duisburg = 9 475 unités de route, 153 points après simplification.
+- Limite : l'itinéraire calculé suit les routes réelles mais peut différer de celui du GPS interne du jeu (que le SDK n'expose pas). Aucune donnée inventée : si le réseau n'est pas disponible, `/api/route` renvoie `points: null` et aucun tracé bleu n'est dessiné.
 
 ## 3. Machine d'états
 
@@ -112,13 +120,15 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 - **Mise en page** : priorité paysage (carte plein écran + blocs flottants : vitesse à gauche, navigation en bas à gauche, livraison/camion à droite, outils carte) ; en portrait, carte en haut (40 %) et panneaux empilés en bas. Adaptation aux petits écrans (`max-height: 470px`).
 - **Préférences d'affichage** (localStorage, par appareil) : panneaux livraison/camion, suivi camion, noms de villes, écran maintenu allumé.
 - **PWA** : `manifest.webmanifest` + `sw.js` (coque en cache, réseau seul pour `/api/*`, `/ws`, `/tiles/*`). Service worker, invite d'installation et Wake Lock ne s'activent qu'en contexte sécurisé (HTTPS/localhost).
-- **Page Paramètres** : interroge `/api/diag` toutes les 2 s, gère jeton, test `/api/ping`, préférences, `/api/autostart`, journal.
+- **Page Paramètres** : interroge `/api/diag` toutes les 2 s, gère jeton, test `/api/ping`, préférences, `/api/autostart`, effacement du tracé jaune (`/api/trail/clear`), état du réseau routier, journal.
+- **Traces sur la carte** : polylignes Leaflet dans `overlayPane` (sous les marqueurs) — jaune `#ffd23f` (déjà parcouru, segments multiples) et bleu `#3da5ff` (itinéraire). Le bleu n'est visible que si `state.live` et livraison active ; le jaune est un historique réel conservé.
 
 ## 7. Organisation du code
 
 | Fichier | Responsabilité |
 | --- | --- |
-| `server.js` | Configuration/env, journal, normalisation `buildState`, machine d'états, collecte 250 ms, WebSocket, sécurité, routes REST, tuiles, statiques, auto-relance du serveur de télémétrie, autostart Windows. |
+| `server.js` | Configuration/env, journal, normalisation `buildState`, machine d'états, collecte 250 ms, WebSocket, sécurité, routes REST, tuiles, statiques, auto-relance du serveur de télémétrie, autostart Windows, tracé jaune (enregistrement des positions) et cycle de vie du tracé bleu. |
+| `roads.js` | Chargement / téléchargement unique du réseau routier ETS2, graphe en mémoire, A* et conversion géométrie → repère de la carte. |
 | `public/app.js` | Carte Leaflet, rendu DOM de `state`, WebSocket + repli REST, événements, préférences, plein écran, Wake Lock, jeton. |
 | `public/settings.js` | Diagnostic, test de communication, préférences, autostart, installation PWA, journal. |
 | `tools/trucksim/` | DLL du plugin (x64/x86) + `install-server.ps1` (installation du serveur de télémétrie officiel). |
