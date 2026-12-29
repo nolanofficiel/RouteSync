@@ -29,7 +29,7 @@ function Copy-AppItem([string]$relative) {
 }
 
 # Fichiers de l'application (ce que la mise a jour automatique remplace).
-foreach ($item in @('server.js', 'roads.js', 'package.json', 'README.md', 'public', 'data', 'tools\update-apply.js', 'tools\restart-server.ps1', 'tools\stop-server.ps1', 'tools\trucksim')) {
+foreach ($item in @('server.js', 'roads.js', 'package.json', 'README.md', 'public', 'data', 'tools\update-apply.js', 'tools\restart-server.ps1', 'tools\stop-server.ps1', 'tools\trucksim\plugins', 'tools\telemetry-reader\RouteSyncTelemetry.exe', 'tools\telemetry-reader\Newtonsoft.Json.dll', 'tools\telemetry-reader\README.md', 'tools\telemetry-reader\LICENSE-GPL-3.0.txt')) {
   Copy-AppItem $item
 }
 

@@ -43,7 +43,6 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Creer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"; Flags: checkedonce
-Name: "telemetry"; Description: "Installer le serveur de telemetrie sur le PC (copie dans Program Files, demande l'accord administrateur)"; GroupDescription: "Composants (fichiers inclus dans l'installateur) :"; Flags: checkedonce
 Name: "firewall"; Description: "Autoriser l'acces depuis le telephone (regle du Pare-feu Windows, demande l'accord administrateur)"; GroupDescription: "Composants (fichiers inclus dans l'installateur) :"; Flags: checkedonce
 Name: "startafterinstall"; Description: "Demarrer RouteSync, installer le plugin dans le jeu et ouvrir l'application"; GroupDescription: "Fin de l'installation :"; Flags: checkedonce
 
@@ -80,11 +79,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
 begin
-  // Serveur de telemetrie : copie depuis les fichiers inclus dans l'installateur (aucun telechargement).
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('telemetry') then
-    ShellExec('runas', ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-      '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{app}\tools\trucksim\install-server.ps1') + '"',
-      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // Regle du Pare-feu Windows pour l'acces depuis le telephone (facultatif).
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('firewall') then
   begin
     ShellExec('runas', ExpandConstant('{sys}\cmd.exe'),

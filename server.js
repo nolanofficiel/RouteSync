@@ -6,7 +6,7 @@
  * Chaine de donnees reelle :
  *   ETS2 + plugin trucksim-gps-telemetry.dll
  *     -> memoire partagee Local\TSGPSTelemetry
- *     -> TruckSim GPS Telemetry Server (http://127.0.0.1:31377, GPL-3.0)
+ *     -> lecteur integre RouteSyncTelemetry.exe (dans tools\telemetry-reader)
  *     -> CE serveur : normalisation + WebSocket + REST + fichiers PWA
  *     -> telephone / tablette / PC (http://IP-DU-PC:2000)
  *
@@ -39,7 +39,6 @@ const TILE_CACHE_DIR = path.join(__dirname, '.cache', 'tiles');
 const ROADS_DIR = path.join(__dirname, '.cache', 'roads');
 const TRAIL_FILE = path.join(__dirname, '.cache', 'trail.json');
 const MAP_VERSION = process.env.ETS2_MAP_VERSION || '1.62';
-const TELEMETRY_URL = process.env.TELEMETRY_URL || 'http://127.0.0.1:31377/api/ets2/telemetry';
 const ENV_TOKEN = String(process.env.ROUTESYNC_TOKEN || '').trim();
 const ENV_ALLOW_PUBLIC = process.env.ALLOW_PUBLIC === '1';
 // Configuration modifiable dans Parametres (sans redemarrer) : acces depuis Internet
@@ -79,8 +78,10 @@ const ALLOWED_ORIGINS = String(process.env.ROUTESYNC_ORIGINS || '')
 const TLS_CERT = process.env.TLS_CERT || '';
 const TLS_KEY = process.env.TLS_KEY || '';
 const TELEM_AUTOSTART = process.env.ROUTESYNC_TELEM_AUTOSTART !== '0';
-const TELEM_SERVER_EXE = process.env.TELEM_SERVER_EXE
-  || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'TruckSim GPS Telemetry Server', 'TruckSimGPS_Server.exe');
+// Lecteur de telemetrie integre a RouteSync : lit la memoire partagee du plugin ETS2
+// et ecrit une ligne JSON par rafraichissement (aucun serveur externe installe sur le PC).
+const TELEM_READER_EXE = process.env.ROUTESYNC_TELEMETRY_READER
+  || path.join(__dirname, 'tools', 'telemetry-reader', 'RouteSyncTelemetry.exe');
 
 const FALLBACK_MAP_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
@@ -171,7 +172,7 @@ const CITY_LIST = CITIES_RAW.map((city) => {
   return { n: display, a: aliases, x: Number(city.CenterX), z: Number(city.CenterY) };
 });
 
-/* ===================== Normalisation telemetrie TruckSim GPS ===================== */
+/* ===================== Normalisation telemetrie ETS2 ===================== */
 
 const asNumber = (value) => {
   const n = typeof value === 'string' ? Number(value) : value;
@@ -246,7 +247,7 @@ function findDepot(companyId, companyName, cityId, city) {
   return best && bestDist <= 8000 ? best : null;
 }
 
-// Les dates "jeu" du serveur TruckSim GPS sont encodees en l'an 1 :
+// Les dates "jeu" de la telemetrie sont encodees en l'an 1 :
 //   "0001-01-08T02:48:00Z"        -> date/heure du jeu
 //   "0001-01-01T01:30:00Z"        -> duree de 1 h 30 (navigation.estimatedTime)
 // Renvoie le nombre de minutes depuis 0001-01-01T00:00.
@@ -316,7 +317,7 @@ function buildState(raw, meta) {
     status: 'offline',
     live: false,
     source: {
-      url: TELEMETRY_URL,
+      url: 'Lecteur intégré RouteSync (RouteSyncTelemetry.exe)',
       reachable: Boolean(meta.reachable),
       latencyMs: meta.latencyMs ?? null,
       lastOkAgoS: meta.lastOkAt ? Math.round((now - meta.lastOkAt) / 1000) : null,
@@ -727,24 +728,76 @@ const sourceMeta = { reachable: false, latencyMs: null, lastOkAt: 0, lastError: 
 let state = buildState(null, sourceMeta);
 let lastBroadcastSig = '';
 let lastBroadcastAt = 0;
-let lastTelemSpawnAt = 0;
 let telemetryStoppedByUser = false; // arret demande depuis l'application : pas de relance automatique
+let telemetryChild = null;          // processus RouteSyncTelemetry.exe (lecteur integre)
+let telemetryRaw = null;            // dernier objet JSON recu du lecteur
+let telemetryLastLineAt = 0;        // date du dernier objet recu
+let telemetrySpawnAt = 0;           // date du dernier lancement du lecteur
 
-function maybeStartTelemetryServer() {
-  if (telemetryStoppedByUser) return;
-  if (!TELEM_AUTOSTART || process.platform !== 'win32') return;
-  const now = Date.now();
-  if (now - lastTelemSpawnAt < 20000) return;
-  lastTelemSpawnAt = now;
-  if (!fs.existsSync(TELEM_SERVER_EXE)) return;
+function startTelemetryReader() {
+  if (telemetryStoppedByUser) return false;
+  if (process.platform !== 'win32') return false;
+  if (telemetryChild) return true;
+  if (!fs.existsSync(TELEM_READER_EXE)) return false;
+  telemetrySpawnAt = Date.now();
   try {
-    const child = spawn(TELEM_SERVER_EXE, ['-minimized'], { detached: true, stdio: 'ignore' });
-    child.on('error', (err) => log('error', `Lancement du serveur de telemetrie impossible : ${err.message}`));
-    child.unref();
-    log('info', 'Serveur de telemetrie TruckSim GPS relance automatiquement');
+    const child = spawn(TELEM_READER_EXE, ['100'], {
+      cwd: path.dirname(TELEM_READER_EXE),
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    telemetryChild = child;
+    let buffer = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      let idx;
+      while ((idx = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (!line) continue;
+        try {
+          telemetryRaw = JSON.parse(line);
+          telemetryLastLineAt = Date.now();
+        } catch (_) { /* ligne incomplete : ignoree */ }
+      }
+      if (buffer.length > 1048576) buffer = '';
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      const text = String(chunk || '').trim();
+      if (text) log('error', `Lecteur de telemetrie : ${text.slice(0, 200)}`);
+    });
+    child.on('error', (err) => { log('error', `Lecteur de telemetrie : ${err.message}`); });
+    child.on('exit', (code) => {
+      if (telemetryChild === child) telemetryChild = null;
+      telemetryRaw = null;
+      if (!telemetryStoppedByUser && code) log('error', `Lecteur de telemetrie arrete (code ${code})`);
+    });
+    log('info', 'Lecteur de telemetrie integre demarre');
+    return true;
   } catch (err) {
-    log('error', `Lancement du serveur de telemetrie impossible : ${err.message}`);
+    log('error', `Lancement du lecteur de telemetrie impossible : ${err.message}`);
+    return false;
   }
+}
+
+function stopTelemetryReader() {
+  const child = telemetryChild;
+  telemetryChild = null;
+  telemetryRaw = null;
+  telemetryLastLineAt = 0;
+  if (child) {
+    try { child.kill(); } catch (_) { /* deja arrete */ }
+  }
+}
+
+// Relance automatique du lecteur s'il s'est arrete (sauf arret demande depuis l'application).
+function ensureTelemetryReader() {
+  if (telemetryStoppedByUser || !TELEM_AUTOSTART || process.platform !== 'win32') return;
+  if (telemetryChild) return;
+  if (Date.now() - telemetrySpawnAt < 5000) return;
+  startTelemetryReader();
 }
 
 let polling = false;
@@ -754,29 +807,30 @@ async function pollTelemetry() {
   const started = Date.now();
   let raw = null;
   try {
-    const res = await fetch(TELEMETRY_URL, {
-      signal: AbortSignal.timeout(900),
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    raw = await res.json();
-    if (!sourceMeta.reachable) log('info', 'Serveur de telemetrie joignable');
+    ensureTelemetryReader();
+    if (telemetryStoppedByUser) throw new Error('Télémétrie arrêtée');
+    if (!fs.existsSync(TELEM_READER_EXE)) throw new Error('Lecteur de télémétrie introuvable');
+    if (!telemetryChild) throw new Error('Lecteur de télémétrie arrêté');
+    if (!telemetryRaw || !telemetryLastLineAt) throw new Error('En attente du lecteur de télémétrie');
+    if (Date.now() - telemetryLastLineAt > 1500) throw new Error('Lecteur de télémétrie sans réponse');
+    raw = telemetryRaw;
+    const wasReachable = sourceMeta.reachable;
     sourceMeta.reachable = true;
     sourceMeta.latencyMs = Date.now() - started;
     sourceMeta.lastOkAt = Date.now();
     sourceMeta.lastError = null;
     sourceMeta.failures = 0;
+    if (!wasReachable) log('info', 'Telemetrie prete (lecteur integre)');
   } catch (err) {
-    const msg = err && err.name === 'TimeoutError' ? 'Delai depasse' : (err && err.message) || 'Injoignable';
+    const msg = (err && err.message) || 'Indisponible';
     sourceMeta.failures += 1;
-    if (sourceMeta.reachable || sourceMeta.failures === 1) {
-      log('error', `Serveur de telemetrie injoignable (${msg})`);
+    if (sourceMeta.reachable || (sourceMeta.failures === 1 && Date.now() - telemetrySpawnAt > 1500)) {
+      log('error', `Telemetrie indisponible (${msg})`);
     }
     sourceMeta.reachable = false;
     sourceMeta.latencyMs = null;
     sourceMeta.lastError = msg;
     raw = null;
-    maybeStartTelemetryServer();
   } finally {
     polling = false;
   }
@@ -1077,13 +1131,15 @@ function buildDiag() {
     urls: lanUrls(),
     localUrl: `${tlsEnabled ? 'https' : 'http'}://localhost:${PORT}`,
     telemetry: {
-      url: TELEMETRY_URL,
+      mode: 'integré',
+      url: 'Lecteur intégré RouteSync (RouteSyncTelemetry.exe)',
       reachable: sourceMeta.reachable,
       latencyMs: sourceMeta.latencyMs,
       lastOkAgoS: sourceMeta.lastOkAt ? Math.round((now - sourceMeta.lastOkAt) / 1000) : null,
       lastError: sourceMeta.lastError,
-      serverExe: TELEM_SERVER_EXE,
-      serverExeFound: fs.existsSync(TELEM_SERVER_EXE),
+      serverExe: TELEM_READER_EXE,
+      serverExeFound: fs.existsSync(TELEM_READER_EXE),
+      running: Boolean(telemetryChild),
       autostartEnabled: TELEM_AUTOSTART,
       stoppedByUser: telemetryStoppedByUser,
     },
@@ -1227,11 +1283,9 @@ function readBody(req, limit = 8192) {
 
 /* ===================== Installation automatique ===================== */
 
-// Un seul bouton : trouve ETS2, copie le plugin, configure et lance le serveur de telemetrie.
+// Un seul bouton : trouve ETS2, copie le plugin et lance le lecteur de telemetrie integre.
+// Aucune installation separee ni droit administrateur n'est necessaire.
 const PLUGIN_SRC_DIR = path.join(__dirname, 'tools', 'trucksim', 'plugins');
-const TELEM_SETTINGS_DIR = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'TruckSim GPS Telemetry Server') : '';
-const TELEM_SETTINGS_FILE = TELEM_SETTINGS_DIR ? path.join(TELEM_SETTINGS_DIR, 'Settings.json') : '';
-const INSTALL_SCRIPT = path.join(__dirname, 'tools', 'trucksim', 'install-server.ps1');
 let setupBusy = false;
 
 function runPs(script, timeout = 10000) {
@@ -1250,14 +1304,10 @@ function isValidGameDir(dir) {
   return Boolean(dir) && fs.existsSync(path.join(dir, 'bin', 'win_x64', 'eurotrucks2.exe'));
 }
 
-function readTelemetrySettings() {
-  try { return JSON.parse(fs.readFileSync(TELEM_SETTINGS_FILE, 'utf8')); } catch (_) { return {}; }
-}
-
 function findGameDir() {
   const candidates = [];
-  const teleSet = readTelemetrySettings();
-  if (teleSet.Ets2GamePath && teleSet.Ets2GamePath !== 'N/A') candidates.push(teleSet.Ets2GamePath);
+  const saved = readJson(CONFIG_FILE);
+  if (saved && typeof saved.gamePath === 'string' && saved.gamePath) candidates.push(saved.gamePath);
   // 1) Processus du jeu en cours d'execution
   const procPath = runPs('(Get-Process eurotrucks2 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path)');
   if (procPath) candidates.push(path.resolve(procPath, '..', '..', '..'));
@@ -1292,18 +1342,11 @@ function findGameDir() {
   return null;
 }
 
-async function telemetryReachable() {
-  try {
-    const res = await fetch(TELEMETRY_URL, { signal: AbortSignal.timeout(900), headers: { Accept: 'application/json' } });
-    return res.ok;
-  } catch (_) { return false; }
-}
-
 async function waitTelemetry(timeoutMs) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    if (await telemetryReachable()) return true;
-    await new Promise((r) => setTimeout(r, 500));
+    if (sourceMeta.reachable && telemetryRaw) return true;
+    await new Promise((r) => setTimeout(r, 200));
   }
   return false;
 }
@@ -1317,6 +1360,16 @@ async function runSetup() {
   add('game', 'Jeu Euro Truck Simulator 2', Boolean(gameDir),
     gameDir || "Introuvable. Lancez ETS2 une fois (ou vérifiez l'installation Steam), puis réessayez.");
   if (!gameDir) return { ok: false, steps, gamePath: null, needsGameRestart: false, status: state.status };
+  try {
+    const cfg = readJson(CONFIG_FILE) || {};
+    if (cfg.gamePath !== gameDir) {
+      cfg.gamePath = gameDir;
+      fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
+      const tmp = `${CONFIG_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2));
+      fs.renameSync(tmp, CONFIG_FILE);
+    }
+  } catch (_) { /* chemin non memorise : sans consequence */ }
 
   // 2) Copier le plugin (x64 + x86) dans le jeu
   let copied = 0; let same = 0; let pluginError = '';
@@ -1338,49 +1391,19 @@ async function runSetup() {
       ? (copied ? `${copied} fichier(s) copié(s) dans bin\\win_x64\\plugins et bin\\win_x86\\plugins` : 'Déjà en place (x64 + x86)')
       : `Échec de copie : ${pluginError || 'DLL manquante'}`);
 
-  // 3) Configurer le serveur de telemetrie (chemin du jeu)
-  let settingsOk = true; let settingsDetail = '';
-  try {
-    if (TELEM_SETTINGS_FILE) {
-      const cur = readTelemetrySettings();
-      const atsValid = cur.AtsGamePath && cur.AtsGamePath !== 'N/A' && fs.existsSync(path.join(cur.AtsGamePath, 'bin', 'win_x64', 'amtrucks.exe'));
-      const next = {
-        ...cur,
-        DefaultNetworkInterfaceId: cur.DefaultNetworkInterfaceId || '',
-        Ets2GamePath: gameDir,
-        AtsGamePath: atsValid ? cur.AtsGamePath : 'N/A',
-        FirewallSetupHadErrors: cur.FirewallSetupHadErrors === true,
-        UrlReservationSetupHadErrors: cur.UrlReservationSetupHadErrors === true,
-      };
-      const sameJson = JSON.stringify(cur) === JSON.stringify(next);
-      if (!sameJson) {
-        fs.mkdirSync(TELEM_SETTINGS_DIR, { recursive: true });
-        fs.writeFileSync(TELEM_SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
-      }
-      settingsDetail = sameJson ? 'Déjà configuré' : 'Chemin du jeu enregistré';
-    } else {
-      settingsOk = false; settingsDetail = 'Dossier de configuration Windows introuvable';
-    }
-  } catch (err) { settingsOk = false; settingsDetail = err.message; }
-  add('settings', 'Configuration du serveur de télémétrie', settingsOk, settingsDetail);
-
-  // 4) Serveur de telemetrie (port 31377) : deja lance ? relance ? installation ?
-  let telemOk = await telemetryReachable();
-  let telemDetail = telemOk ? 'Déjà lancé' : '';
-  if (!telemOk && fs.existsSync(TELEM_SERVER_EXE)) {
-    lastTelemSpawnAt = 0;
-    maybeStartTelemetryServer();
-    telemOk = await waitTelemetry(15000);
-    telemDetail = telemOk ? 'Relancé automatiquement' : 'Ne répond pas';
+  // 3) Lecteur de telemetrie integre a RouteSync (aucune installation separee, aucun droit admin)
+  const readerFound = fs.existsSync(TELEM_READER_EXE);
+  let telemOk = sourceMeta.reachable;
+  let telemDetail = telemOk ? 'Déjà actif' : '';
+  if (!telemOk && readerFound) {
+    telemetryStoppedByUser = false;
+    telemetrySpawnAt = 0;
+    startTelemetryReader();
+    telemOk = await waitTelemetry(8000);
+    telemDetail = telemOk ? 'Lancé (intégré à RouteSync)' : 'Ne répond pas';
   }
-  if (!telemOk && process.platform === 'win32' && fs.existsSync(INSTALL_SCRIPT)) {
-    // Installation / reparation avec droits administrateur (Windows demande "Oui").
-    runPs(`Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${INSTALL_SCRIPT}' -Wait`, 180000);
-    telemOk = await waitTelemetry(20000);
-    telemDetail = telemOk ? 'Installé et lancé (autorisation administrateur)' : 'Installation impossible (autorisation refusée ?)';
-  }
-  if (!telemOk && !telemDetail) telemDetail = 'Serveur introuvable';
-  add('telemetry', 'Serveur de télémétrie (port 31377)', telemOk, telemDetail);
+  if (!telemOk && !telemDetail) telemDetail = 'Lecteur de télémétrie introuvable (réinstallez RouteSync)';
+  add('telemetry', 'Lecteur de télémétrie intégré', readerFound && telemOk, telemDetail);
 
   // 5) Session de jeu en cours
   const gameRunning = /eurotrucks2|amtrucks/i.test(runPs('(Get-Process eurotrucks2,amtrucks -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName)'));
@@ -1400,7 +1423,7 @@ async function runSetup() {
   add('session', 'Connexion au jeu', liveStatus, sessionDetail);
 
   log('info', `Installation automatique : jeu=${gameDir}, plugin=${copied} copie(s), telemetrie=${telemOk}, session=${sessionDetail}`);
-  return { ok: pluginOk && settingsOk && telemOk, steps, gamePath: gameDir, needsGameRestart, status: state.status };
+  return { ok: pluginOk && telemOk, steps, gamePath: gameDir, needsGameRestart, status: state.status };
 }
 
 /* ===================== Mise a jour automatique (GitHub Releases) ===================== */
@@ -1767,12 +1790,12 @@ async function handleRequest(req, res) {
   if (pathname === '/api/telemetry/start') {
     if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
     telemetryStoppedByUser = false;
-    const exeFound = fs.existsSync(TELEM_SERVER_EXE);
-    let ok = await telemetryReachable();
+    const exeFound = fs.existsSync(TELEM_READER_EXE);
+    let ok = sourceMeta.reachable;
     if (!ok && exeFound) {
-      lastTelemSpawnAt = 0;
-      maybeStartTelemetryServer();
-      ok = await waitTelemetry(15000);
+      telemetrySpawnAt = 0;
+      startTelemetryReader();
+      ok = await waitTelemetry(8000);
     }
     log('info', `Telemetrie : demarrage demande (${ok ? 'active' : 'echec'})`);
     sendJson(req, res, 200, { ok, reachable: ok, serverExeFound: exeFound, needInstall: !ok && !exeFound });
@@ -1782,11 +1805,10 @@ async function handleRequest(req, res) {
   if (pathname === '/api/telemetry/stop') {
     if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
     telemetryStoppedByUser = true;
-    try { execFileSync('taskkill', ['/F', '/IM', 'TruckSimGPS_Server.exe'], { windowsHide: true, timeout: 6000, stdio: 'ignore' }); } catch (_) { /* deja arrete */ }
-    for (let i = 0; i < 12 && await telemetryReachable(); i++) await new Promise((r) => setTimeout(r, 250));
-    const still = await telemetryReachable();
-    log('info', `Telemetrie : arret demande (${still ? 'toujours joignable' : 'arretee'})`);
-    sendJson(req, res, 200, { ok: !still, reachable: still });
+    stopTelemetryReader();
+    await new Promise((r) => setTimeout(r, 300));
+    log('info', 'Telemetrie : arret demande (lecteur integre arrete)');
+    sendJson(req, res, 200, { ok: true, reachable: false });
     return;
   }
 
@@ -1888,7 +1910,7 @@ server.on('error', (err) => {
 server.listen(PORT, HOST, () => {
   const scheme = tlsEnabled ? 'https' : 'http';
   log('info', `RouteSync ${APP_VERSION} demarre sur ${scheme}://${HOST}:${PORT}`);
-  log('info', `Telemetrie : ${TELEMETRY_URL}`);
+  log('info', `Telemetrie : lecteur integre RouteSync (${path.relative(__dirname, TELEM_READER_EXE)})`);
   if (access.publicAccess) log('info', 'Acces depuis Internet active (IP publique de la box, jeton obligatoire) : redirigez un port de la box vers le port ' + PORT);
   else log('info', 'Acces limite au reseau local (loopback + adresses privees)');
   if (access.token) log('info', "Jeton d'acces active");
@@ -1900,6 +1922,7 @@ server.listen(PORT, HOST, () => {
 });
 
 process.on('exit', () => {
+  try { stopTelemetryReader(); } catch (_) { /* rien */ }
   try { if (trail.dirty) saveTrail(); } catch (_) { /* rien */ }
 });
 

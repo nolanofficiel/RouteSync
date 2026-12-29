@@ -209,7 +209,7 @@
 
     // Serveur
     $('d-version').textContent = diag.version || '—';
-    setClassVal($('d-exe'), t.serverExeFound ? 'Oui' : 'Non trouvé (voir README)', t.serverExeFound ? 'ok' : 'warn');
+    setClassVal($('d-exe'), t.serverExeFound ? (t.running ? 'Oui (actif)' : 'Oui (arrêté)') : 'Non trouvé (réinstallez RouteSync)', t.serverExeFound ? 'ok' : 'warn');
     setClassVal($('d-telemauto'), t.autostartEnabled ? 'Activé' : 'Désactivé (ROUTESYNC_TELEM_AUTOSTART=0)', t.autostartEnabled ? 'ok' : '');
     $('d-uptime').textContent = formatAgo(diag.uptimeS);
 

@@ -11,9 +11,9 @@
 │   └─ trucksim-gps-telemetry.dll (plugin, révision 17)        │        │  http://IP-DU-PC:2000     │
 │        └─ mémoire partagée Local\TSGPSTelemetry (32 Ko)      │        │  (PWA, plein écran)       │
 │                                                              │        │                           │
-│  TruckSim GPS Telemetry Server (GPL-3.0, port 31377)         │        │                           │
-│   └─ GET http://127.0.0.1:31377/api/ets2/telemetry (JSON)    │        │                           │
-│                          │  polling 250 ms                   │        │                           │
+│  Lecteur intégré RouteSyncTelemetry.exe (GPL-3.0, enfant)    │        │                           │
+│   └─ JSON sur stdout, 1 ligne / 100 ms (aucun port réseau)   │        │                           │
+│                          │  lecture du tube                 │        │                           │
 │                          ▼                                   │        │                           │
 │  Serveur compagnon Node.js (server.js, port 2000, 0.0.0.0)   │        │                           │
 │   ├─ collecteur + normalisation + machine d'états            │  WS    │                           │
@@ -21,19 +21,19 @@
 │   ├─ REST /api/state, /api/diag, /api/cities, /api/ping, …   │  REST  │  Leaflet + tuiles ETS2    │
 │   ├─ tuiles /tiles/{z}/{x}/{y}.png (cache .cache/tiles)      │◄───────┤  /settings.html           │
 │   ├─ fichiers statiques PWA (public/)                        │        │                           │
-│   └─ relance auto du serveur de télémétrie si injoignable    │        └───────────────────────────┘
+│   └─ lance / relance le lecteur de télémétrie intégré        │        └───────────────────────────┘
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Un seul processus applicatif côté PC** à lancer : `server.js` (Node.js, aucune dépendance npm).
-- Le serveur de télémétrie tiers et le plugin sont installés une seule fois.
+- **Un seul programme côté PC** : RouteSync (serveur `server.js` + son lecteur enfant `RouteSyncTelemetry.exe`, livré dans `tools/telemetry-reader/`).
+- Seul le plugin du jeu est copié dans le dossier d'ETS2. Aucun serveur de télémétrie externe n'est installé.
 
 ## 2. Flux de données
 
 1. **Plugin → mémoire partagée** : à chaque image, le plugin écrit l'état SDK complet dans `Local\TSGPSTelemetry`.
-2. **Serveur de télémétrie → JSON** : il expose l'état au format `TelemetryV1` (champs `game`, `truck`, `trailers[]`, `job`, `navigation`, `gameplay`).
-3. **Serveur compagnon (toutes les 250 ms)** : `fetch` sur `TELEMETRY_URL` (timeout 900 ms) puis `buildState(raw, meta)` produit l'objet normalisé `state` :
+2. **Lecteur intégré → JSON** : `RouteSyncTelemetry.exe` (processus enfant de `server.js`) lit la mémoire partagée et écrit l'état au format `TelemetryV1` (champs `game`, `truck`, `trailers[]`, `job`, `navigation`, `gameplay`) en une ligne JSON toutes les 100 ms sur sa sortie standard.
+3. **Serveur compagnon (toutes les 250 ms)** : lit le dernier objet JSON reçu du lecteur (considéré indisponible si aucune ligne depuis plus de 1,5 s) puis `buildState(raw, meta)` produit l'objet normalisé `state` :
    - extrait et convertit les unités (vitesse km/h, distance m, carburant L, masse kg, caps en degrés) ;
    - convertit les dates « an 1 » du jeu en minutes/heures lisibles ;
    - active/désactive la livraison selon `gameplay.onJob` + drapeaux d'événements ;
@@ -53,7 +53,7 @@
 
 | `status` | Condition (dans l'ordre) | Affichage |
 | --- | --- | --- |
-| `offline` | serveur de télémétrie injoignable / JSON invalide | superposition **DONNÉES INDISPONIBLES** (serveur 31377), données effacées |
+| `offline` | lecteur de télémétrie intégré absent ou sans réponse (arrêté, plus de ligne JSON depuis 1,5 s) | superposition **DONNÉES INDISPONIBLES**, données effacées |
 | `waiting` | `game.connected === false` (jeu fermé, plugin inactif, partie non chargée) | superposition **JEU DÉCONNECTÉ**, données effacées |
 | `paused` | `game.paused === true` | bandeau **JEU EN PAUSE**, dernières données réelles figées affichées |
 | `stale` | connecté, non paused, aucune donnée ne change depuis > max(10 s, 2,5 min de jeu) | superposition **DONNÉES INDISPONIBLES** (données figées), données effacées |
@@ -113,7 +113,7 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 | CORS | Aucune entête `Access-Control-Allow-Origin` par défaut ; liste blanche via `ROUTESYNC_ORIGINS`. |
 | En-têtes | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`. |
 | HTTPS | TLS natif (`TLS_CERT`/`TLS_KEY`) ou reverse proxy Caddy/nginx ; obligatoire pour un accès distant. |
-| Surface d'exposition | Le serveur de télémétrie (31377) n'est jamais relayé tel quel ; le téléphone ne parle qu'au serveur compagnon. Pare-feu 31377 limité au sous-réseau local. |
+| Surface d'exposition | La télémétrie est lue en interne (tube entre `server.js` et `RouteSyncTelemetry.exe`) : aucun port de télémétrie n'est ouvert. Le téléphone ne parle qu'au serveur compagnon (port 2000). |
 | Écritures | Seules mutations : `POST /api/ping` (sans effet) et `POST /api/autostart` (crée/supprime un fichier `.vbs` dans le dossier Démarrage de l'utilisateur). |
 
 ## 6. Application web (PWA)
@@ -131,11 +131,12 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 
 | Fichier | Responsabilité |
 | --- | --- |
-| `server.js` | Configuration/env, journal, normalisation `buildState`, machine d'états, collecte 250 ms, WebSocket, sécurité, routes REST, tuiles, statiques, auto-relance du serveur de télémétrie, autostart Windows, tracé jaune (enregistrement des positions) et cycle de vie du tracé bleu. |
+| `server.js` | Configuration/env, journal, normalisation `buildState`, machine d'états, lancement/lecture du lecteur de télémétrie intégré, collecte 250 ms, WebSocket, sécurité, routes REST, tuiles, statiques, autostart Windows, tracé jaune (enregistrement des positions) et cycle de vie du tracé bleu. |
 | `roads.js` | Chargement / téléchargement unique du réseau routier ETS2, graphe en mémoire, A* et conversion géométrie → repère de la carte. |
 | `public/app.js` | Carte Leaflet, rendu DOM de `state`, WebSocket + repli REST, événements, préférences, plein écran, Wake Lock, jeton. |
 | `public/settings.js` | Diagnostic, test de communication, préférences, autostart, installation PWA, journal. |
-| `tools/trucksim/` | DLL du plugin (x64/x86) + `install-server.ps1` (installation du serveur de télémétrie officiel). |
+| `tools/trucksim/` | DLL du plugin (x64/x86). |
+| `tools/telemetry-reader/` | Lecteur de télémétrie intégré `RouteSyncTelemetry.exe` (sources GPL-3.0, `Newtonsoft.Json.dll`, licence). |
 | `data/ets2/` | `Cities.json`, `TileMapInfo.json` (ETS2-map-toolkit). |
 
 ## 8. Tests

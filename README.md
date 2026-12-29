@@ -17,23 +17,25 @@ en cours, **en temps réel depuis le jeu**.
 
 ---
 
-## 1. Architecture (3 composants)
+## 1. Architecture (2 composants, télémétrie intégrée)
 
 ```
 Euro Truck Simulator 2
   └─ plugin trucksim-gps-telemetry.dll (TruckSim-GPS, MIT, révision 17)
         └─ mémoire partagée Local\TSGPSTelemetry
-              └─ TruckSim GPS Telemetry Server (Jonesyj83, GPL-3.0, port 31377)
-                    └─ GET http://127.0.0.1:31377/api/ets2/telemetry  (JSON)
-                          └─ Serveur compagnon Node.js (ce projet, port 2000)
-                                ├─ normalisation + états (connecté / pause / déconnecté / figé / hors ligne)
-                                ├─ WebSocket /ws (temps réel) + REST /api/*
-                                ├─ PWA + tuiles de la carte ETS2 (cache local)
-                                └─ téléphone / tablette / PC : http://IP-DU-PC:2000
+              └─ Serveur compagnon Node.js (RouteSync, port 2000)
+                    ├─ lecteur de télémétrie intégré : tools\telemetry-reader\RouteSyncTelemetry.exe
+                    │     (processus enfant, JSON sur la sortie standard, aucun serveur externe)
+                    ├─ normalisation + états (connecté / pause / déconnecté / figé / hors ligne)
+                    ├─ WebSocket /ws (temps réel) + REST /api/*
+                    ├─ PWA + tuiles de la carte ETS2 (cache local)
+                    └─ téléphone / tablette / PC : http://IP-DU-PC:2000
 ```
 
 Le téléphone n'installe aucune application native : il ouvre une page web sur le même réseau Wi-Fi que le PC.
-Le serveur de télémétrie officiel (maintenu, décembre 2026) est réutilisé tel quel : aucun pilote maison.
+La télémétrie est **entièrement intégrée à RouteSync** : le lecteur `RouteSyncTelemetry.exe` est livré dans
+l'application et lancé par le serveur compagnon. Aucun programme séparé (TruckSim GPS Telemetry Server, port 31377)
+n'est installé sur le PC.
 
 ## 2. Prérequis
 
@@ -46,41 +48,32 @@ Le serveur de télémétrie officiel (maintenu, décembre 2026) est réutilisé 
 
 Téléchargez `RouteSync-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/RouteSync/releases`) et lancez-le.
 
-- Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\RouteSync` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), serveur de télémétrie TruckSim GPS complet (`tools\trucksim\server\`). Aucun téléchargement pendant l'installation.
+- Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\RouteSync` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), lecteur de télémétrie intégré (`tools\telemetry-reader\RouteSyncTelemetry.exe`). Aucun téléchargement pendant l'installation, aucun serveur externe.
 - Application de bureau **`RouteSync.exe`** : le raccourci **RouteSync** (menu Démarrer et Bureau) lance l'application. La fenêtre affiche la carte GPS et une barre de contrôle : état du serveur, de la télémétrie et du jeu ; boutons **Démarrer / Arrêter le serveur**, **Démarrer / Arrêter la télémétrie**, **Installer / réparer la télémétrie** ; onglets **Carte** et **Paramètres**. La croix ferme la fenêtre mais l'application reste près de l'horloge (serveur et télémétrie actifs) ; clic droit sur l'icône → **Quitter complètement** arrête le serveur et la télémétrie. Option **Lancer au démarrage avec Windows** dans ce menu.
 - L'adresse `http://localhost:2000` reste disponible pour un navigateur ou un téléphone.
-- Tâches facultatives (cochées par défaut) : « Installer le serveur de télémétrie sur le PC » (copie nos fichiers dans `C:\Program Files\TruckSim GPS Telemetry Server`, demande l'accord administrateur) et « Pare-feu Windows » (règle entrante TCP 2000 pour le téléphone).
-- « Démarrer RouteSync, installer le plugin dans le jeu et ouvrir l'application » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, serveur de télémétrie) puis ouvre l'application de bureau.
+- Tâche facultative : « Pare-feu Windows » (règle entrante TCP 2000 pour le téléphone, demande l'accord administrateur). Aucune installation de serveur de télémétrie : elle est déjà dans RouteSync.
+- « Démarrer RouteSync, installer le plugin dans le jeu et ouvrir l'application » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, lecteur intégré) puis ouvre l'application de bureau.
 - Les mises à jour suivantes s'installent seules (voir section 10).
 
-> **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier, configure le serveur de télémétrie et le lance (une fenêtre Windows peut demander l'autorisation). Les étapes ci-dessous restent utiles pour une installation manuelle.
+> **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier et lance le lecteur de télémétrie intégré (aucune autorisation administrateur demandée). Les étapes ci-dessous restent utiles pour une installation manuelle.
 
 ### 3.1 Plugin de télémétrie (dans le jeu)
 
-Copier les deux DLL fournies (déjà validées par MD5 par le serveur de télémétrie) :
+Copier les deux DLL fournies :
 
 | Source | Destination |
 | --- | --- |
 | `tools/trucksim/plugins/win_x64/trucksim-gps-telemetry.dll` | `…\Euro Truck Simulator 2\bin\win_x64\plugins\` |
 | `tools/trucksim/plugins/win_x86/trucksim-gps-telemetry.dll` | `…\Euro Truck Simulator 2\bin\win_x86\plugins\` |
 
-> Les DLL sont aussi fournies par l'installeur du serveur de télémétrie (`TruckSimGPSPlugins\`).
+### 3.2 Télémétrie intégrée (aucune installation séparée)
 
-### 3.2 Serveur de télémétrie (une seule fois, en administrateur)
+Rien à installer : le lecteur `tools/telemetry-reader/RouteSyncTelemetry.exe` fait partie de RouteSync.
+Le serveur compagnon le lance automatiquement (processus enfant caché), lit la mémoire partagée écrite par le
+plugin et le relance s'il s'arrête. Vérification dans **Paramètres → Connexion au jeu** : « Lecteur de
+télémétrie : Joignable » et « Plugin de télémétrie : révision 17 ».
 
-Les fichiers du serveur **TruckSim GPS Telemetry Server 1.2.0** sont fournis avec l'application dans `tools/trucksim/server/` (copie non modifiée de la release officielle). Le script les installe localement, sans rien télécharger. Clic droit sur `tools/trucksim/install-server.ps1` → **Exécuter avec PowerShell**, ou dans un terminal administrateur :
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\trucksim\install-server.ps1
-```
-
-Le script :
-
-1. copie les fichiers fournis dans `C:\Program Files\TruckSim GPS Telemetry Server` et ajoute le démarrage avec Windows (`HKCU\…\Run\TruckSimGPS`) ;
-2. ajoute les règles pare-feu (ports 31377 et 2000, réseau local seulement) et la réservation d'URL `http://+:31377/` (nom de groupe localisé géré) ;
-3. autorise l'écriture du journal et démarre le serveur (icône dans la barre système).
-
-Vérification : `http://127.0.0.1:31377/api/ets2/telemetry` doit répondre un JSON.
+> Si une ancienne installation de **TruckSim GPS Telemetry Server** (dossier `C:\Program Files\TruckSim GPS Telemetry Server`, démarrage `TruckSimGPS`, port 31377) est encore présente sur le PC, elle n'est plus utile : elle peut être désinstallée sans rien casser. RouteSync ne l'utilise pas.
 
 ### 3.3 Serveur compagnon (ce projet)
 
@@ -93,7 +86,7 @@ npm start
 Au démarrage, le serveur compagnon :
 
 - écoute sur `0.0.0.0:2000` (accessible depuis le réseau local) ;
-- **relance automatiquement** le serveur de télémétrie s'il ne répond pas (chemin `C:\Program Files\TruckSim GPS Telemetry Server\TruckSimGPS_Server.exe`) ;
+- **lance et relance automatiquement** le lecteur de télémétrie intégré (`tools\telemetry-reader\RouteSyncTelemetry.exe`) ;
 - affiche l'adresse à ouvrir sur le téléphone, par exemple `http://192.168.0.152:2000`.
 
 Pour un lancement automatique à l'ouverture de session Windows : **Paramètres → Serveur compagnon → « Démarrer automatiquement avec Windows »**.
@@ -129,7 +122,7 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 | Navigation | Destination (ville + entreprise), distance restante, temps estimé, badge `GPS ACTIF`. **Tracé bleu** : itinéraire routier calculé par le serveur depuis la position du camion jusqu'à l'entrepôt de destination (repli sur la ville si l'entreprise est inconnue), sur le réseau routier réel d'ETS2 (le SDK ne fournit pas la polyligne du GPS du jeu). **Tracé jaune** : positions réelles déjà parcourues, enregistrées en continu et conservées entre les sessions. La prochaine instruction de virage n'est **pas fournie par le SDK** : elle est indiquée « indisponible ». |
 | Livraison | Cargaison, trajet ville de départ → destination, destinataire, distance restante, temps restant estimé, échéance (heure du jeu), temps avant échéance, récompense, masse, distance prévue, dommages cargaison, départ. Sans mission : **« Aucune livraison en cours »**. |
 | Camion | Marque/modèle, immatriculation, moteur en marche/arrêté, carburant (jauge, litres/capacité), régime, rapport, régulateur, remorque, compteur, vitesse. |
-| États | `JEU DÉCONNECTÉ` (jeu fermé / plugin inactif), `JEU EN PAUSE` (bandeau, données figées réelles), `DONNÉES INDISPONIBLES` (jeu figé ou serveur de télémétrie injoignable), reconnexion automatique. |
+| États | `JEU DÉCONNECTÉ` (jeu fermé / plugin inactif), `JEU EN PAUSE` (bandeau, données figées réelles), `DONNÉES INDISPONIBLES` (jeu figé ou lecteur de télémétrie intégré injoignable), reconnexion automatique. |
 | Événements | Toast réel à la fin d'une livraison (revenu, distance, dommages) ou annulation (pénalité), puis les anciennes données disparaissent. |
 
 **Sur téléphone en portrait**, l'écran est allégé : la carte occupe tout l'écran, une pastille indique la vitesse et la limitation, et une barre en bas résume la livraison (destination, temps restant estimé, distance restante, heure d'arrivée estimée = heure du jeu + temps estimé par le jeu). Touchez cette barre pour ouvrir la feuille **Détails** (navigation, livraison, camion) ; la croix la referme. En paysage, l'affichage compact précédent reste utilisé.
@@ -144,12 +137,12 @@ viennent directement du jeu.
 
 ## 6. Paramètres, PWA et sécurité
 
-- **Paramètres** (`/settings.html`) : état jeu/plugin/serveur de télémétrie, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
+- **Paramètres** (`/settings.html`) : état jeu/plugin/lecteur de télémétrie intégré, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
 - **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA, le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
-- **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; port 31377 limité au sous-réseau local par le pare-feu. L'accès depuis Internet (IP publique de la box) s'active dans Paramètres → Accès depuis Internet : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton.
+- **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; aucun port de télémétrie exposé (lecteur local interne, sortie standard uniquement). L'accès depuis Internet (IP publique de la box) s'active dans Paramètres → Accès depuis Internet : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton.
 - **Jeton d'accès** : définir `ROUTESYNC_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
 - **HTTPS local** : fournir `TLS_CERT` et `TLS_KEY` (fichiers PEM) pour servir directement en HTTPS.
-- **Accès distant (Internet)** : ne jamais exposer les ports 2000/31377 directement. Placer un reverse proxy HTTPS (Caddy, nginx) devant le serveur compagnon, avec un jeton `ROUTESYNC_TOKEN`, idéalement un VPN (Tailscale/WireGuard). Exemple Caddy :
+- **Accès distant (Internet)** : ne jamais exposer le port 2000 directement. Placer un reverse proxy HTTPS (Caddy, nginx) devant le serveur compagnon, avec un jeton `ROUTESYNC_TOKEN`, idéalement un VPN (Tailscale/WireGuard). Exemple Caddy :
   ```
   gps.example.com {
       reverse_proxy 127.0.0.1:2000
@@ -163,13 +156,12 @@ viennent directement du jeu.
 | --- | --- | --- |
 | `PORT` | `2000` | Port du serveur compagnon. |
 | `HOST` | `0.0.0.0` | Interface d'écoute (mettre `127.0.0.1` derrière un reverse proxy). |
-| `TELEMETRY_URL` | `http://127.0.0.1:31377/api/ets2/telemetry` | Source de télémétrie TruckSim GPS. |
 | `ROUTESYNC_TOKEN` | vide | Jeton d'accès imposé (API + WebSocket). Sinon il est généré automatiquement quand l'accès public est activé (`.cache/config.json`). |
 | `ALLOW_PUBLIC` | `0` | `1` = active l'accès depuis Internet au démarrage (équivaut à la case « Autoriser l'accès depuis Internet » dans Paramètres). |
 | `ROUTESYNC_ORIGINS` | vide | Origines CORS autorisées, séparées par des virgules. |
 | `TLS_CERT`, `TLS_KEY` | vide | Certificat/clé PEM pour servir en HTTPS. |
-| `TELEM_SERVER_EXE` | `C:\Program Files\TruckSim GPS Telemetry Server\TruckSimGPS_Server.exe` | Chemin du serveur de télémétrie à relancer. |
-| `ROUTESYNC_TELEM_AUTOSTART` | `1` | `0` = ne pas relancer automatiquement le serveur de télémétrie. |
+| `ROUTESYNC_TELEMETRY_READER` | `tools\telemetry-reader\RouteSyncTelemetry.exe` (dans le dossier de l'application) | Chemin du lecteur de télémétrie intégré (avancé). |
+| `ROUTESYNC_TELEM_AUTOSTART` | `1` | `0` = ne pas lancer/relancer automatiquement le lecteur de télémétrie. |
 | `ETS2_MAP_VERSION` | `1.62` | Version des tuiles ETS2 (dossier `data/maps/<version>` de ETS2-map-toolkit). |
 | `ROUTESYNC_REPO` | `nolanofficiel/RouteSync` | Dépôt GitHub où sont publiées les versions. |
 | `ROUTESYNC_AUTO_UPDATE` | `1` | `0` = ne pas installer automatiquement les mises à jour (vérification et bouton manuel seulement). |
@@ -191,9 +183,9 @@ viennent directement du jeu.
 | POST | `/api/access` | Active/désactive l'accès depuis Internet (`{"publicAccess":true}`) ou change le port externe (`{"publicPort":2000}`). |
 | GET | `/tiles/{z}/{x}/{y}.png` | Tuiles de la carte ETS2 (cache `.cache/tiles`). |
 | POST | `/api/ping` | Test de communication (renvoie l'IP vue par le serveur). |
-| POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin, configure et lance le serveur de télémétrie ; renvoie la liste des étapes. |
-| POST | `/api/telemetry/start` | Démarre le serveur de télémétrie (port 31377) s'il est installé ; sinon indique qu'il faut l'installer (`needInstall`). |
-| POST | `/api/telemetry/stop` | Arrête le serveur de télémétrie et empêche sa relance automatique jusqu'à un nouveau démarrage. |
+| POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin et lance le lecteur de télémétrie intégré ; renvoie la liste des étapes. |
+| POST | `/api/telemetry/start` | Démarre le lecteur de télémétrie intégré ; sinon indique qu'il manque (`needInstall`). |
+| POST | `/api/telemetry/stop` | Arrête le lecteur de télémétrie intégré et empêche sa relance automatique jusqu'à un nouveau démarrage. |
 | POST | `/api/shutdown` | Arrête proprement le serveur compagnon (bouton « Arrêter le serveur » de l'application). |
 | GET/POST | `/api/autostart` | État / activation (`{"enabled":true}`) du démarrage automatique Windows. |
 | GET | `/api/update` | État de la mise à jour : version installée, dernière version publiée, statut, dernière erreur. |
@@ -205,11 +197,11 @@ viennent directement du jeu.
 | Symptôme | Cause probable / solution |
 | --- | --- |
 | « JEU DÉCONNECTÉ » alors que le jeu tourne | Le plugin n'était pas présent au lancement du jeu : relancez ETS2. Vérifiez `game.log.txt` : ligne `loading 'trucksim-gps-telemetry'`. |
-| « DONNÉES INDISPONIBLES » + port 31377 | Serveur de télémétrie arrêté : le serveur compagnon le relance ; sinon lancez `TruckSimGPS_Server.exe` (menu Démarrer) et consultez Paramètres → Journal. |
+| « DONNÉES INDISPONIBLES » | Lecteur de télémétrie intégré arrêté : le serveur compagnon le relance ; sinon bouton « Démarrer la télémétrie » ou « Installer / réparer la télémétrie », puis consultez Paramètres → Journal. |
 | Téléphone : page inaccessible | Même Wi-Fi ? Pare-feu Windows port 2000 ? Bonne IP (Paramètres → Téléphone & réseau) ? |
 | Carte sans tuiles | Le premier affichage d'une zone télécharge les tuiles depuis GitHub (Internet requis une fois, puis cache local `.cache/tiles`). |
 | Tracé bleu absent pendant une livraison | Le réseau routier ETS2 se télécharge une seule fois (~62 Mo, cache `.cache/roads`, état visible dans Paramètres → Réseau routier ETS2). Sans Internet, l'itinéraire calculé reste indisponible ; distance et temps du jeu restent affichés. Le tracé réapparaît dès que le réseau est prêt. |
-| Plugin non détecté par le serveur de télémétrie | Les DLL doivent être exactement celles de `tools/trucksim/plugins` (MD5 vérifiés par le serveur). |
+| Plugin non détecté | Les DLL doivent être exactement celles de `tools/trucksim/plugins` (`bin\win_x64\plugins` et `win_x86\plugins`), puis relancer le jeu. |
 
 ## 9. Structure du projet
 
@@ -225,7 +217,9 @@ data/ets2/                 Villes ETS2 + métadonnées de la carte (ETS2-map-too
 desktop/RouteSync.cs       Application Windows : fenêtre, barre de contrôle (serveur / télémétrie), icône près de l'horloge, carte GPS intégrée (WebView2)
 desktop/app.ico            Icône de l'application (générée par tools/make-app-icon.ps1)
 tools/make-app-icon.ps1    Génère desktop/app.ico à partir de public/icons/icon-512.png
-tools/trucksim/            Plugin (DLL), serveur de télémétrie complet (server/) + script d'installation
+tools/trucksim/            Plugin du jeu (DLL x64/x86) + notice
+tools/telemetry-reader/    Lecteur de télémétrie intégré (RouteSyncTelemetry.exe, sources, GPL-3.0)
+tools/build-telemetry-reader.js  Recompile le lecteur de télémétrie (Roslyn)
 tools/start-gps.vbs        Démarrage silencieux du serveur compagnon
 tools/update-apply.js      Applique une mise à jour (copie les fichiers + relance le serveur et l'application si elle est ouverte)
 tools/restart-server.ps1   Redémarre le serveur puis ouvre l'application (utilisé par l'installateur)
@@ -270,7 +264,7 @@ npm run release                       # push + tag v1.0.1 + release GitHub + fic
 ## 11. Crédits et licences
 
 - **TruckSim-GPS/trucksim-gps-plugin** — plugin `trucksim-gps-telemetry.dll` (MIT), © TruckSim-GPS / RenCloud (scs-sdk-plugin).
-- **Jonesyj83/trucksim-gps-server** — TruckSim GPS Telemetry Server 1.2.0 (GPL-3.0).
+- **Jonesyj83/trucksim-gps-server** — classes de lecture du SDK SCS et du serveur 1.2.0 reprises dans le lecteur intégré `RouteSyncTelemetry.exe` (GPL-3.0, voir `tools/telemetry-reader/LICENSE-GPL-3.0.txt`).
 - **nulijiazaizhong/ETS2-map-toolkit** — tuiles de la carte ETS2 (code MIT, carte © SCS Software).
 - **Rares-Muntean/TruckNav-Maps** — réseau routier ETS2 (`graph.bin`, `geometry.bin` : routes et géométrie réelles du jeu) utilisé pour calculer le tracé bleu ; téléchargé une fois puis mis en cache. Positions réelles des entrepôts d'ETS2 (`map-data/search.json`, entreprises et villes) extraites dans `data/ets2/Companies.json` pour placer le marqueur et le tracé bleu sur le point de livraison exact.
 - **Leaflet** 1.9.4 (BSD-2-Clause).
