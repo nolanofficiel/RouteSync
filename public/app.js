@@ -1861,7 +1861,15 @@
     fetch('/api/ping', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
-        if (info && info.serverVersion && $('app-version')) $('app-version').textContent = `· RouteSync v${info.serverVersion}`;
+        if (info && info.serverVersion) {
+          if ($('app-version')) $('app-version').textContent = `· RouteSync v${info.serverVersion}`;
+          const badge = $('version-badge');
+          if (badge) {
+            badge.textContent = `v${info.serverVersion}`;
+            badge.title = `RouteSync v${info.serverVersion}`;
+            badge.hidden = false;
+          }
+        }
       })
       .catch(() => { /* version masquee */ });
     applyPrefs();

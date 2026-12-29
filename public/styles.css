@@ -346,6 +346,8 @@ body[data-status="stale"] .status-chip .dot { background: var(--red); }
 .game-clock:not([hidden]) + .hud-actions { margin-left: 0; }
 .hud-actions:first-of-type { margin-left: auto; }
 .game-clock[hidden] + .hud-actions { margin-left: auto; }
+/* Numero de version : masque par defaut, affiche en haut a droite sur telephone. */
+.version-badge { display: none; }
 
 .hbtn {
   width: 38px;
@@ -1084,6 +1086,25 @@ body.panels-hidden .side-col { display: none; }
     padding: 5px 10px;
     transition: top 0.15s ease;
   }
+  /* Version de l'application en haut a droite, sur la meme ligne que la pastille d'etat. */
+  body.is-phone .version-badge:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    position: fixed;
+    z-index: 20;
+    top: var(--phone-status-top, calc(8px + var(--safe-top)));
+    right: calc(12px + var(--safe-right));
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    transition: top 0.15s ease;
+  }
 
   /* Bandeau prochaine direction tout en haut, facon GPS de telephone */
   .guidance { display: flex; top: calc(8px + var(--safe-top)); }
@@ -1107,7 +1128,8 @@ body.panels-hidden .side-col { display: none; }
 
   /* Outils carte : boussole a droite, sous le bandeau de direction (zoom masque sur telephone) */
   .map-tools { top: calc(48px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
-  body.has-guidance .map-tools { top: calc(138px + var(--safe-top)); }
+  /* Sous le bandeau de direction : pastille d'etat a gauche, version a droite, puis les outils. */
+  body.has-guidance .map-tools { top: calc(var(--phone-status-top, calc(138px + var(--safe-top))) + 36px); }
   /* Reglages : au-dessus du bouton Recentrer, en bas a droite. */
   #btn-settings-mobile {
     position: fixed;
