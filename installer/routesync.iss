@@ -1,16 +1,15 @@
 ; RouteSync - script d'installation Inno Setup (https://jrsoftware.org/)
 ; Compile par tools/build-release.ps1 :
-;   ISCC.exe /DMyAppVersion=1.0.0 installer\ets2-gps.iss
+;   ISCC.exe /DMyAppVersion=1.0.0 installer\routesync.iss
 ; Produit dist\RouteSync-Setup-<version>.exe (installation par utilisateur, sans droits admin).
-; Note : AppId, dossier d'installation et nom du fichier de demarrage automatique restent
-; inchanges (identifiants internes) pour que les mises a jour des anciennes versions marchent.
+; Note : AppId reste inchange (identifiant interne) pour que les mises a jour des anciennes versions marchent.
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
 #define MyAppName "RouteSync"
 #define MyAppPublisher "nolan"
-#define MyAppURL "https://github.com/nolanofficiel/gps_eurotruck"
+#define MyAppURL "https://github.com/nolanofficiel/RouteSync"
 #define MyAppLauncher "RouteSync.exe"
 
 [Setup]
@@ -24,7 +23,7 @@ AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}/releases
 VersionInfoVersion={#MyAppVersion}.0
 VersionInfoDescription={#MyAppName} - GPS compagnon pour Euro Truck Simulator 2
-DefaultDirName={localappdata}\Programs\ETS2 GPS
+DefaultDirName={localappdata}\Programs\RouteSync
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -89,7 +88,7 @@ begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('firewall') then
   begin
     ShellExec('runas', ExpandConstant('{sys}\cmd.exe'),
-      '/c netsh advfirewall firewall delete rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" >nul 2>&1 & netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any profile=any >nul',
+      '/c netsh advfirewall firewall delete rule name="RouteSync COMPANION SERVER (PORT 2000)" >nul 2>&1 & netsh advfirewall firewall add rule name="RouteSync COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any profile=any >nul',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;

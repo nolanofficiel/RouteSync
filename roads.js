@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * ETS2 GPS — calcul d'itineraire sur le reseau routier d'ETS2
+ * RouteSync — calcul d'itineraire sur le reseau routier d'ETS2
  * ---------------------------------------------------------------------------
  * Le SDK de telemetrie du jeu ne fournit AUCUN trace d'itineraire (seulement
  * la distance et le temps restants). Ce module calcule donc le trace sur le
@@ -26,7 +26,7 @@ const MAP_ID = 'ets2';
 const GRAPH_REL = 'roadnetwork/graph.bin';
 const GEOM_REL = 'roadnetwork/geometry.bin';
 const ZIP_NAME = 'ets2.zip';
-const UA = 'ETS2-GPS-roads';
+const UA = 'RouteSync-roads';
 const MANIFEST_URLS = [
   'https://raw.githubusercontent.com/Rares-Muntean/TruckNav-Maps/main/maps-manifest.json',
   'https://trucknavapp.com/maps-manifest.json',

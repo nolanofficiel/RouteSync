@@ -52,8 +52,8 @@ if ($acl -notmatch '31377') {
 # 5) Regles pare-feu (reseau local seulement).
 netsh advfirewall firewall delete rule name="TRUCKSIM GPS TELEMETRY SERVER (PORT 31377)" >$null 2>&1
 netsh advfirewall firewall add rule name="TRUCKSIM GPS TELEMETRY SERVER (PORT 31377)" dir=in action=allow protocol=TCP localport=31377 remoteip=localsubnet | Out-Null
-netsh advfirewall firewall delete rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" >$null 2>&1
-netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any profile=any | Out-Null
+netsh advfirewall firewall delete rule name="RouteSync COMPANION SERVER (PORT 2000)" >$null 2>&1
+netsh advfirewall firewall add rule name="RouteSync COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any profile=any | Out-Null
 
 # 6) Le serveur journalise dans son dossier d'installation : donner l'ecriture aux utilisateurs.
 icacls $logs /grant "*S-1-5-32-545:(OI)(CI)M" /Q | Out-Null

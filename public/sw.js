@@ -1,8 +1,8 @@
-/* ETS2 GPS — service worker (coque de l'application uniquement).
+/* RouteSync — service worker (coque de l'application uniquement).
  * Les donnees live (/api/*, /ws) et les tuiles (/tiles/*) ne sont jamais mises en cache.
  * Le service worker ne s'active qu'en HTTPS ou sur localhost (contexte securise).
  */
-const CACHE = 'ets2-gps-shell-v5';
+const CACHE = 'routesync-shell-v1';
 const SHELL = [
   '/',
   '/index.html',

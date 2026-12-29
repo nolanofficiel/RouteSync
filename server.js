@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * ETS2 GPS — serveur compagnon
+ * RouteSync — serveur compagnon
  * ---------------------------------------------------------------------------
  * Chaine de donnees reelle :
  *   ETS2 + plugin trucksim-gps-telemetry.dll
@@ -40,7 +40,7 @@ const ROADS_DIR = path.join(__dirname, '.cache', 'roads');
 const TRAIL_FILE = path.join(__dirname, '.cache', 'trail.json');
 const MAP_VERSION = process.env.ETS2_MAP_VERSION || '1.62';
 const TELEMETRY_URL = process.env.TELEMETRY_URL || 'http://127.0.0.1:31377/api/ets2/telemetry';
-const ENV_TOKEN = String(process.env.ETS2_GPS_TOKEN || '').trim();
+const ENV_TOKEN = String(process.env.ROUTESYNC_TOKEN || '').trim();
 const ENV_ALLOW_PUBLIC = process.env.ALLOW_PUBLIC === '1';
 // Configuration modifiable dans Parametres (sans redemarrer) : acces depuis Internet
 // (IP publique de la box + redirection de port) et jeton d'acces.
@@ -74,11 +74,11 @@ function saveConfig() {
   }
 }
 if (access.publicAccess && !ENV_TOKEN) saveConfig();
-const ALLOWED_ORIGINS = String(process.env.ETS2_GPS_ORIGINS || '')
+const ALLOWED_ORIGINS = String(process.env.ROUTESYNC_ORIGINS || '')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const TLS_CERT = process.env.TLS_CERT || '';
 const TLS_KEY = process.env.TLS_KEY || '';
-const TELEM_AUTOSTART = process.env.ETS2_GPS_TELEM_AUTOSTART !== '0';
+const TELEM_AUTOSTART = process.env.ROUTESYNC_TELEM_AUTOSTART !== '0';
 const TELEM_SERVER_EXE = process.env.TELEM_SERVER_EXE
   || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'TruckSim GPS Telemetry Server', 'TruckSimGPS_Server.exe');
 
@@ -914,7 +914,7 @@ function securityHeaders() {
 const STARTUP_DIR = process.env.APPDATA
   ? path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
   : '';
-const AUTOSTART_FILE = STARTUP_DIR ? path.join(STARTUP_DIR, 'ETS2-GPS-Server.vbs') : '';
+const AUTOSTART_FILE = STARTUP_DIR ? path.join(STARTUP_DIR, 'RouteSync-Server.vbs') : '';
 
 function autostartStatus() {
   if (process.platform !== 'win32' || !AUTOSTART_FILE) return { supported: false, enabled: false };
@@ -932,7 +932,7 @@ function setAutostart(enabled) {
   const node = process.execPath;
   const entry = path.join(__dirname, 'server.js');
   const vbs = [
-    "' ETS2 GPS - demarrage automatique du serveur compagnon (genere par l'application)",
+    "' RouteSync - demarrage automatique du serveur compagnon (genere par l'application)",
     'Set sh = CreateObject("WScript.Shell")',
     `sh.CurrentDirectory = "${__dirname.replace(/"/g, '""')}"`,
     `sh.Run """${node.replace(/"/g, '""')}"" ""${entry.replace(/"/g, '""')}""", 0, False`,
@@ -999,7 +999,7 @@ async function accessSummary(forceIp) {
 function buildDiag() {
   const now = Date.now();
   return {
-    app: 'ets2-gps',
+    app: 'routesync',
     version: APP_VERSION,
     uptimeS: Math.round(process.uptime()),
     protocol: tlsEnabled ? 'https' : 'http',
@@ -1339,11 +1339,11 @@ async function runSetup() {
 // Si elle est plus recente (ex. v1.0.1), il telecharge l'archive, verifie son
 // empreinte SHA-256, l'extrait, puis tools/update-apply.js remplace les fichiers
 // et relance le serveur.
-const UPDATE_REPO = process.env.ETS2_GPS_REPO || 'nolanofficiel/gps_eurotruck';
-const UPDATE_API_URL = process.env.ETS2_GPS_UPDATE_API || `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
-const AUTO_UPDATE = process.env.ETS2_GPS_AUTO_UPDATE !== '0';
-const UPDATE_ASSET = 'ets2-gps-app.zip';
-const UPDATE_CHECK_DELAY_MS = Math.max(500, Number(process.env.ETS2_GPS_UPDATE_DELAY_MS) || 4000);
+const UPDATE_REPO = process.env.ROUTESYNC_REPO || 'nolanofficiel/RouteSync';
+const UPDATE_API_URL = process.env.ROUTESYNC_UPDATE_API || `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+const AUTO_UPDATE = process.env.ROUTESYNC_AUTO_UPDATE !== '0';
+const UPDATE_ASSET = 'routesync-app.zip';
+const UPDATE_CHECK_DELAY_MS = Math.max(500, Number(process.env.ROUTESYNC_UPDATE_DELAY_MS) || 4000);
 const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const UPDATER_SCRIPT = path.join(__dirname, 'tools', 'update-apply.js');
 
@@ -1404,7 +1404,7 @@ async function checkForUpdate(force) {
   updateState.lastError = null;
   try {
     const res = await fetch(UPDATE_API_URL, {
-      headers: { 'User-Agent': `ETS2-GPS/${APP_VERSION}`, Accept: 'application/vnd.github+json' },
+      headers: { 'User-Agent': `RouteSync/${APP_VERSION}`, Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(12000),
     });
     updateState.lastCheck = Date.now();
@@ -1478,14 +1478,14 @@ async function applyUpdate() {
   updateState.applying = true;
   updateState.lastError = null;
   const version = updateState.latest;
-  const tmpRoot = path.join(os.tmpdir(), `ets2-gps-update-${version}-${Date.now()}`);
+  const tmpRoot = path.join(os.tmpdir(), `routesync-update-${version}-${Date.now()}`);
   try {
     updateState.status = 'downloading';
     log('info', `Mise a jour v${version} : telechargement de l'archive...`);
     fs.mkdirSync(tmpRoot, { recursive: true });
     const zipFile = path.join(tmpRoot, UPDATE_ASSET);
     const res = await fetch(updateState.assetZipUrl, {
-      headers: { 'User-Agent': `ETS2-GPS/${APP_VERSION}` },
+      headers: { 'User-Agent': `RouteSync/${APP_VERSION}` },
       signal: AbortSignal.timeout(180000),
     });
     if (!res.ok) throw new Error(`téléchargement impossible (HTTP ${res.status})`);
@@ -1494,7 +1494,7 @@ async function applyUpdate() {
     fs.writeFileSync(zipFile, buf);
     if (updateState.assetShaUrl) {
       const shaRes = await fetch(updateState.assetShaUrl, {
-        headers: { 'User-Agent': `ETS2-GPS/${APP_VERSION}` },
+        headers: { 'User-Agent': `RouteSync/${APP_VERSION}` },
         signal: AbortSignal.timeout(20000),
       });
       if (shaRes.ok) {

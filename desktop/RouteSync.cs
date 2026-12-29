@@ -1110,7 +1110,7 @@ namespace RouteSyncApp
 
         private static string StartupDir { get { return Environment.GetFolderPath(Environment.SpecialFolder.Startup); } }
         private static string AutostartLink { get { return Path.Combine(StartupDir, "RouteSync.lnk"); } }
-        private static string LegacyAutostartFile { get { return Path.Combine(StartupDir, "ETS2-GPS-Server.vbs"); } }
+        private static string LegacyAutostartFile { get { return Path.Combine(StartupDir, "RouteSync-Server.vbs"); } }
 
         private static bool AutostartEnabled() { return File.Exists(AutostartLink); }
 

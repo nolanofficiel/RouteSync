@@ -1,7 +1,5 @@
 # RouteSync — GPS compagnon web pour Euro Truck Simulator 2
 
-> RouteSync est le nouveau nom de l'application (anciennement « ETS2 GPS »). Les identifiants internes (dossier d'installation, `ETS2_GPS_*`, `ets2-gps-app.zip`, règle de pare-feu) gardent l'ancien nom pour ne rien casser.
-
 Application web de navigation qui remplace le GPS du jeu : elle affiche sur un téléphone, une tablette
 ou un PC la **carte réelle d'Euro Truck Simulator 2**, la position du camion, l'itinéraire et la livraison
 en cours, **en temps réel depuis le jeu**.
@@ -46,9 +44,9 @@ Le serveur de télémétrie officiel (maintenu, décembre 2026) est réutilisé 
 
 ### 3.0 Installateur Windows (recommandé)
 
-Téléchargez `RouteSync-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/gps_eurotruck/releases`) et lancez-le.
+Téléchargez `RouteSync-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/RouteSync/releases`) et lancez-le.
 
-- Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\ETS2 GPS` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), serveur de télémétrie TruckSim GPS complet (`tools\trucksim\server\`). Aucun téléchargement pendant l'installation.
+- Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\RouteSync` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), serveur de télémétrie TruckSim GPS complet (`tools\trucksim\server\`). Aucun téléchargement pendant l'installation.
 - Application de bureau **`RouteSync.exe`** : le raccourci **RouteSync** (menu Démarrer et Bureau) lance l'application. La fenêtre affiche la carte GPS et une barre de contrôle : état du serveur, de la télémétrie et du jeu ; boutons **Démarrer / Arrêter le serveur**, **Démarrer / Arrêter la télémétrie**, **Installer / réparer la télémétrie** ; onglets **Carte** et **Paramètres**. La croix ferme la fenêtre mais l'application reste près de l'horloge (serveur et télémétrie actifs) ; clic droit sur l'icône → **Quitter complètement** arrête le serveur et la télémétrie. Option **Lancer au démarrage avec Windows** dans ce menu.
 - L'adresse `http://localhost:2000` reste disponible pour un navigateur ou un téléphone.
 - Tâches facultatives (cochées par défaut) : « Installer le serveur de télémétrie sur le PC » (copie nos fichiers dans `C:\Program Files\TruckSim GPS Telemetry Server`, demande l'accord administrateur) et « Pare-feu Windows » (règle entrante TCP 2000 pour le téléphone).
@@ -110,13 +108,13 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 
 > Si le téléphone n'arrive pas à se connecter : le port 2000 doit être autorisé dans le pare-feu Windows
 > (réseau privé). Ajoutez une règle si nécessaire :
-> `netsh advfirewall firewall add rule name="ETS2 GPS COMPANION (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=localsubnet`
+> `netsh advfirewall firewall add rule name="RouteSync COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=localsubnet`
 
 ### Depuis un autre réseau (4G/5G, autre Wi-Fi) : IP publique de la box
 
 1. Dans **Paramètres → Accès depuis Internet (IP de la box)**, cochez **Autoriser l'accès depuis Internet**. L'application génère un **jeton d'accès** (obligatoire en accès public) et affiche l'adresse à ouvrir, jeton compris : `http://IP-BOX:2000/?token=…`.
 2. Sur la box (interface d'administration, souvent `192.168.0.1` ou `192.168.1.1`), créez une **redirection de port** TCP : port externe `2000` (ou celui indiqué dans « Port externe ») → port `2000` de l'IP locale du PC (affichée dans Paramètres → Téléphone & réseau local). Selon la box : « NAT / PAT », « Redirection de ports », « Port forwarding ».
-3. Le Pare-feu Windows doit autoriser le port 2000 **depuis Internet** : la règle « ETS2 GPS COMPANION SERVER (PORT 2000) » créée par l'installateur convient (toutes adresses). Si vous l'avez créée à la main avec `remoteip=localsubnet`, supprimez-la et recréez-la sans restriction : `netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any` (en administrateur).
+3. Le Pare-feu Windows doit autoriser le port 2000 **depuis Internet** : la règle « RouteSync COMPANION SERVER (PORT 2000) » créée par l'installateur convient (toutes adresses). Si vous l'avez créée à la main avec `remoteip=localsubnet`, supprimez-la et recréez-la sans restriction : `netsh advfirewall firewall add rule name="RouteSync COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any` (en administrateur).
 4. Sur le téléphone en 4G/5G (Wi-Fi coupé), ouvrez l'adresse affichée : le jeton est mémorisé par le téléphone.
 5. Si le port externe n'est pas 2000, saisissez-le dans **Port externe** puis **OK**. Si l'IP publique change (redémarrage de la box), cliquez **Actualiser l'IP publique**.
 6. Si la box est en **CGNAT** (IP publique partagée par l'opérateur) ou si l'opérateur bloque les ports, la redirection ne fonctionne pas : utilisez un VPN (WireGuard, Tailscale).
@@ -147,9 +145,9 @@ viennent directement du jeu.
 - **Paramètres** (`/settings.html`) : état jeu/plugin/serveur de télémétrie, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
 - **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA, le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
 - **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; port 31377 limité au sous-réseau local par le pare-feu. L'accès depuis Internet (IP publique de la box) s'active dans Paramètres → Accès depuis Internet : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton.
-- **Jeton d'accès** : définir `ETS2_GPS_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
+- **Jeton d'accès** : définir `ROUTESYNC_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
 - **HTTPS local** : fournir `TLS_CERT` et `TLS_KEY` (fichiers PEM) pour servir directement en HTTPS.
-- **Accès distant (Internet)** : ne jamais exposer les ports 2000/31377 directement. Placer un reverse proxy HTTPS (Caddy, nginx) devant le serveur compagnon, avec un jeton `ETS2_GPS_TOKEN`, idéalement un VPN (Tailscale/WireGuard). Exemple Caddy :
+- **Accès distant (Internet)** : ne jamais exposer les ports 2000/31377 directement. Placer un reverse proxy HTTPS (Caddy, nginx) devant le serveur compagnon, avec un jeton `ROUTESYNC_TOKEN`, idéalement un VPN (Tailscale/WireGuard). Exemple Caddy :
   ```
   gps.example.com {
       reverse_proxy 127.0.0.1:2000
@@ -164,17 +162,17 @@ viennent directement du jeu.
 | `PORT` | `2000` | Port du serveur compagnon. |
 | `HOST` | `0.0.0.0` | Interface d'écoute (mettre `127.0.0.1` derrière un reverse proxy). |
 | `TELEMETRY_URL` | `http://127.0.0.1:31377/api/ets2/telemetry` | Source de télémétrie TruckSim GPS. |
-| `ETS2_GPS_TOKEN` | vide | Jeton d'accès imposé (API + WebSocket). Sinon il est généré automatiquement quand l'accès public est activé (`.cache/config.json`). |
+| `ROUTESYNC_TOKEN` | vide | Jeton d'accès imposé (API + WebSocket). Sinon il est généré automatiquement quand l'accès public est activé (`.cache/config.json`). |
 | `ALLOW_PUBLIC` | `0` | `1` = active l'accès depuis Internet au démarrage (équivaut à la case « Autoriser l'accès depuis Internet » dans Paramètres). |
-| `ETS2_GPS_ORIGINS` | vide | Origines CORS autorisées, séparées par des virgules. |
+| `ROUTESYNC_ORIGINS` | vide | Origines CORS autorisées, séparées par des virgules. |
 | `TLS_CERT`, `TLS_KEY` | vide | Certificat/clé PEM pour servir en HTTPS. |
 | `TELEM_SERVER_EXE` | `C:\Program Files\TruckSim GPS Telemetry Server\TruckSimGPS_Server.exe` | Chemin du serveur de télémétrie à relancer. |
-| `ETS2_GPS_TELEM_AUTOSTART` | `1` | `0` = ne pas relancer automatiquement le serveur de télémétrie. |
+| `ROUTESYNC_TELEM_AUTOSTART` | `1` | `0` = ne pas relancer automatiquement le serveur de télémétrie. |
 | `ETS2_MAP_VERSION` | `1.62` | Version des tuiles ETS2 (dossier `data/maps/<version>` de ETS2-map-toolkit). |
-| `ETS2_GPS_REPO` | `nolanofficiel/gps_eurotruck` | Dépôt GitHub où sont publiées les versions. |
-| `ETS2_GPS_AUTO_UPDATE` | `1` | `0` = ne pas installer automatiquement les mises à jour (vérification et bouton manuel seulement). |
-| `ETS2_GPS_UPDATE_DELAY_MS` | `4000` | Délai après le démarrage avant la vérification de mise à jour. |
-| `ETS2_GPS_UPDATE_API` | API GitHub de `ETS2_GPS_REPO` | URL de vérification (avancé / tests). |
+| `ROUTESYNC_REPO` | `nolanofficiel/RouteSync` | Dépôt GitHub où sont publiées les versions. |
+| `ROUTESYNC_AUTO_UPDATE` | `1` | `0` = ne pas installer automatiquement les mises à jour (vérification et bouton manuel seulement). |
+| `ROUTESYNC_UPDATE_DELAY_MS` | `4000` | Délai après le démarrage avant la vérification de mise à jour. |
+| `ROUTESYNC_UPDATE_API` | API GitHub de `ROUTESYNC_REPO` | URL de vérification (avancé / tests). |
 
 ## 7. API du serveur compagnon
 
@@ -232,7 +230,7 @@ tools/restart-server.ps1   Redémarre le serveur puis ouvre l'application (utili
 tools/stop-server.ps1      Arrête l'application et le serveur (utilisé par la désinstallation)
 tools/build-release.ps1    Construit dist/ : archive applicative + installateur Inno Setup
 tools/publish-release.js   Publie la version sur GitHub (git push + release + fichiers)
-installer/ets2-gps.iss     Script Inno Setup de l'installateur Windows
+installer/routesync.iss     Script Inno Setup de l'installateur Windows
 installer/launch.vbs       Ancien raccourci « RouteSync » : lance l'application de bureau (sinon serveur + navigateur)
 docs/AUDIT.md, docs/ARCHITECTURE.md        Audit technique et architecture
 .cache/tiles/              Cache des tuiles (généré)
@@ -248,9 +246,9 @@ La version de l'application est celle de `package.json` (`"version": "1.0.0"`). 
 
 **Fonctionnement** :
 
-1. Au démarrage (4 s après l'écoute) puis toutes les 6 h, le serveur interroge `https://api.github.com/repos/nolanofficiel/gps_eurotruck/releases/latest`.
-2. Si le tag est plus récent que la version installée et que la release contient `ets2-gps-app.zip`, le statut passe à « Mise à jour disponible » (journal technique + carte **Paramètres → Mise à jour automatique**).
-3. Avec `ETS2_GPS_AUTO_UPDATE=1` (défaut), le serveur télécharge l'archive, contrôle son empreinte SHA-256 (`ets2-gps-app.zip.sha256`), l'extrait, puis `tools/update-apply.js` attend l'arrêt du serveur, copie les nouveaux fichiers et relance le serveur. La page se reconnecte seule. Si l'application de bureau `RouteSync.exe` est ouverte, elle est fermée, mise à jour, puis relancée dans le même état (fenêtre ouverte ou arrière-plan). Le bouton **Mettre à jour (vX.Y.Z)** de la barre de l'application permet aussi de lancer la mise à jour à la main dès qu'elle est détectée.
+1. Au démarrage (4 s après l'écoute) puis toutes les 6 h, le serveur interroge `https://api.github.com/repos/nolanofficiel/RouteSync/releases/latest`.
+2. Si le tag est plus récent que la version installée et que la release contient `routesync-app.zip`, le statut passe à « Mise à jour disponible » (journal technique + carte **Paramètres → Mise à jour automatique**).
+3. Avec `ROUTESYNC_AUTO_UPDATE=1` (défaut), le serveur télécharge l'archive, contrôle son empreinte SHA-256 (`routesync-app.zip.sha256`), l'extrait, puis `tools/update-apply.js` attend l'arrêt du serveur, copie les nouveaux fichiers et relance le serveur. La page se reconnecte seule. Si l'application de bureau `RouteSync.exe` est ouverte, elle est fermée, mise à jour, puis relancée dans le même état (fenêtre ouverte ou arrière-plan). Le bouton **Mettre à jour (vX.Y.Z)** de la barre de l'application permet aussi de lancer la mise à jour à la main dès qu'elle est détectée.
 4. Sans installation automatique (ou si elle échoue), le bouton **Installer la version vX.Y.Z** dans Paramètres lance la même procédure.
 
 **Publier une nouvelle version** (exemple v1.0.1) :
@@ -263,7 +261,7 @@ set GITHUB_TOKEN=ghp_...              # jeton GitHub avec droit d'écriture sur 
 npm run release                       # push + tag v1.0.1 + release GitHub + fichiers joints
 ```
 
-`tools/publish-release.js` envoie : `ets2-gps-app.zip` (archive applicative, utilisée par la mise à jour automatique), `ets2-gps-app.zip.sha256` et `RouteSync-Setup-<version>.exe` (installateur).
+`tools/publish-release.js` envoie : `routesync-app.zip` (archive applicative, utilisée par la mise à jour automatique), `routesync-app.zip.sha256` et `RouteSync-Setup-<version>.exe` (installateur).
 
 **Installer Inno Setup** (nécessaire pour `npm run build`) : https://jrsoftware.org/isdl.php — `tools/build-release.ps1` cherche `ISCC.exe` dans `%LOCALAPPDATA%\Programs\Inno Setup 6` et `C:\Program Files (x86)\Inno Setup 6`.
 

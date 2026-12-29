@@ -19,7 +19,7 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object {
   Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
 }
 
-$startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\ETS2-GPS-Server.vbs'
+$startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\RouteSync-Server.vbs'
 if (Test-Path $startup) {
   $content = Get-Content -Path $startup -Raw
   if ($content -and $content.ToLower().Contains($AppDir.ToLower())) {

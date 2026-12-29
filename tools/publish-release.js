@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * ETS2 GPS — publication d'une version sur GitHub.
+ * RouteSync — publication d'une version sur GitHub.
  *   1. construit dist\ (tools/build-release.ps1) sauf --skip-build,
  *   2. pousse la branche courante et le tag v<version> sur origin,
  *   3. cree la release GitHub v<version> et y joint l'archive applicative,
@@ -20,7 +20,7 @@ const ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const version = pkg.version;
 const tag = `v${version}`;
-const repo = process.env.ETS2_GPS_REPO || 'nolanofficiel/gps_eurotruck';
+const repo = process.env.ROUTESYNC_REPO || 'nolanofficiel/RouteSync';
 const token = String(process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '').trim();
 
 function run(cmd, args, opts = {}) {
@@ -48,7 +48,7 @@ async function api(method, url, body, headers = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': `ETS2-GPS/${version}`,
+      'User-Agent': `RouteSync/${version}`,
       ...headers,
     },
     body,
@@ -72,8 +72,8 @@ async function main() {
   }
 
   const assets = [
-    path.join(ROOT, 'dist', 'ets2-gps-app.zip'),
-    path.join(ROOT, 'dist', 'ets2-gps-app.zip.sha256'),
+    path.join(ROOT, 'dist', 'routesync-app.zip'),
+    path.join(ROOT, 'dist', 'routesync-app.zip.sha256'),
     path.join(ROOT, 'dist', `RouteSync-Setup-${version}.exe`),
   ];
   for (const file of assets) {

@@ -1,5 +1,5 @@
 /*
- * ETS2 GPS — interface de navigation (donnees 100 % reelles)
+ * RouteSync — interface de navigation (donnees 100 % reelles)
  * ---------------------------------------------------------------------------
  * Toutes les valeurs affichees viennent de /api/state (WebSocket /ws + REST).
  * Aucune valeur par defaut : un champ absent vaut "--", "—" ou "Indisponible".
@@ -7,8 +7,8 @@
 (() => {
   'use strict';
 
-  const PREFS_KEY = 'ets2gps:prefs';
-  const TOKEN_KEY = 'ets2gps:token';
+  const PREFS_KEY = 'routesync:prefs';
+  const TOKEN_KEY = 'routesync:token';
   const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true };
   const FALLBACK_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 

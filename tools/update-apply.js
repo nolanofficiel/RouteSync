@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * ETS2 GPS — application d'une mise a jour.
+ * RouteSync — application d'une mise a jour.
  * Lance par le serveur compagnon (tools/update-apply.js) juste avant qu'il s'arrete.
  *   1. attend l'arret de l'ancien serveur (PID),
  *   2. copie les nouveaux fichiers prepares par le serveur dans le dossier de l'application,

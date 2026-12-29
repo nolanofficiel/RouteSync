@@ -1,4 +1,4 @@
-# Architecture — RouteSync (ex-ETS2 GPS)
+# Architecture — RouteSync
 
 > **Application de bureau** : `RouteSync.exe` (WinForms .NET Framework 4.x + WebView2, source `desktop/RouteSync.cs`, compilée par `tools/build-release.ps1`) affiche l'interface GPS du serveur local dans une fenêtre native, avec une barre de contrôle (état et démarrage/arrêt du serveur compagnon et de la télémétrie, installation automatique) et une icône près de l'horloge (la fenêtre fermée, serveur et télémétrie restent actifs ; « Quitter complètement » arrête tout ; démarrage avec Windows via un raccourci `RouteSync.lnk --tray` dans le dossier Démarrage). API utilisées : `/api/ping`, `/api/diag`, `/api/setup`, `/api/telemetry/start`, `/api/telemetry/stop`, `/api/shutdown`. La mise à jour automatique ferme `RouteSync.exe` s'il tourne, copie les fichiers, relance le serveur puis l'application (`--tray`).
 
@@ -108,9 +108,9 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 | Mesure | Implémentation |
 | --- | --- |
 | Limitation réseau | Refus (403) de toute requête ou WebSocket dont l'IP source n'est pas privée (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales), **sauf si l'accès depuis Internet est activé** (Paramètres → Accès depuis Internet, `POST /api/access`, persisté dans `.cache/config.json` ; ou `ALLOW_PUBLIC=1`). |
-| Authentification | Jeton obligatoire pour `/api/*` et `/ws` dès qu'un jeton existe (comparaison à temps constant) : `ETS2_GPS_TOKEN` si défini, sinon généré automatiquement (32 caractères hex) à l'activation de l'accès public. Le jeton peut venir de `X-Gps-Token`, `Authorization: Bearer` ou `?token=` (l'application le retire ensuite de l'URL). Exception : requêtes loopback sans en-tête de proxy (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`) pour ne pas bloquer le PC lui-même. Limite : 40 échecs par IP sur 5 minutes → 429. |
+| Authentification | Jeton obligatoire pour `/api/*` et `/ws` dès qu'un jeton existe (comparaison à temps constant) : `ROUTESYNC_TOKEN` si défini, sinon généré automatiquement (32 caractères hex) à l'activation de l'accès public. Le jeton peut venir de `X-Gps-Token`, `Authorization: Bearer` ou `?token=` (l'application le retire ensuite de l'URL). Exception : requêtes loopback sans en-tête de proxy (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`) pour ne pas bloquer le PC lui-même. Limite : 40 échecs par IP sur 5 minutes → 429. |
 | Accès public (IP de la box) | `GET/POST /api/access` : activation, jeton, port externe (défaut 2000), IP publique détectée via `api.ipify.org` (cache 10 min), URL `http://IP-BOX:port/?token=…` et URL locales avec jeton. La redirection de port se fait sur la box ; le pare-feu Windows autorise déjà le port 2000. |
-| CORS | Aucune entête `Access-Control-Allow-Origin` par défaut ; liste blanche via `ETS2_GPS_ORIGINS`. |
+| CORS | Aucune entête `Access-Control-Allow-Origin` par défaut ; liste blanche via `ROUTESYNC_ORIGINS`. |
 | En-têtes | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`. |
 | HTTPS | TLS natif (`TLS_CERT`/`TLS_KEY`) ou reverse proxy Caddy/nginx ; obligatoire pour un accès distant. |
 | Surface d'exposition | Le serveur de télémétrie (31377) n'est jamais relayé tel quel ; le téléphone ne parle qu'au serveur compagnon. Pare-feu 31377 limité au sous-réseau local. |

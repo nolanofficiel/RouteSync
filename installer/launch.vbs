@@ -1,6 +1,6 @@
 ' RouteSync - lance l'application de bureau (interface GPS + serveur + telemetrie).
 ' Si l'application de bureau est absente : lance le serveur puis ouvre l'interface dans le navigateur.
-' Ancien raccourci "RouteSync" / "ETS2 GPS" : reste compatible.
+' Raccourci « RouteSync » (compatible avec les anciens raccourcis).
 Option Explicit
 Dim fso, sh, appDir, nodeExe, running, http, port, appExe
 Set fso = CreateObject("Scripting.FileSystemObject")

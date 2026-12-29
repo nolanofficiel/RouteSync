@@ -107,7 +107,7 @@
           <button id="btn-public-refresh" class="btn btn-small btn-ghost" type="button">Actualiser l'IP publique</button>
           <span id="public-msg" class="set-dim"></span>
         </div>
-        <p class="set-note">Test : coupez le Wi-Fi du téléphone (4G/5G) et ouvrez l'adresse. Le pare-feu Windows doit autoriser le port 2000 depuis Internet : la règle « ETS2 GPS COMPANION SERVER (PORT 2000) » créée par l'installateur convient ; si vous l'avez créée à la main avec la restriction « sous-réseau local », recréez-la sans restriction.</p>
+        <p class="set-note">Test : coupez le Wi-Fi du téléphone (4G/5G) et ouvrez l'adresse. Le pare-feu Windows doit autoriser le port 2000 depuis Internet : la règle « RouteSync COMPANION SERVER (PORT 2000) » créée par l'installateur convient ; si vous l'avez créée à la main avec la restriction « sous-réseau local », recréez-la sans restriction.</p>
         <p class="set-note">Ne partagez pas cette adresse : le jeton donne accès au GPS et aux commandes du serveur. Si la box est en CGNAT (IP publique partagée par l'opérateur), la redirection ne fonctionnera pas : utilisez un VPN.</p>
       </div>
     </section>
@@ -154,7 +154,7 @@
 
     <div id="token-box" class="card set-card" hidden>
       <div class="card-head"><span class="card-kicker">JETON D'ACCÈS REQUIS</span></div>
-      <p class="set-note">Ce serveur est protégé par un jeton (<code>ETS2_GPS_TOKEN</code>).</p>
+      <p class="set-note">Ce serveur est protégé par un jeton (<code>ROUTESYNC_TOKEN</code>).</p>
       <form id="token-form" class="set-row">
         <input id="token-input" class="input set-input" type="password" placeholder="Jeton d'accès" required>
         <button class="btn btn-small" type="submit">Valider</button>

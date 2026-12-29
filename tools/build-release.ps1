@@ -2,7 +2,7 @@ param(
   [switch]$SkipInstaller
 )
 # RouteSync - construit les fichiers d'une version :
-#   dist\ets2-gps-app.zip (+ .sha256)  -> archive applicative telechargee par la mise a jour automatique (nom fixe obligatoire)
+#   dist\routesync-app.zip (+ .sha256)  -> archive applicative telechargee par la mise a jour automatique (nom fixe obligatoire)
 #   dist\RouteSync-Setup-<version>.exe -> installateur Windows (Inno Setup) avec Node.js inclus
 # Usage : npm run build   (ou powershell -File tools\build-release.ps1)
 $ErrorActionPreference = 'Stop'
@@ -85,7 +85,7 @@ Write-Host ("Application de bureau : {0} ({1:N0} octets)" -f (Split-Path -Leaf $
 # Archive ZIP de l'application (chemins avec « / », format standard).
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = Join-Path $dist 'ets2-gps-app.zip'
+$zip = Join-Path $dist 'routesync-app.zip'
 if (Test-Path $zip) { Remove-Item $zip -Force }
 $archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
@@ -96,7 +96,7 @@ try {
   }
 } finally { $archive.Dispose() }
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -Path "$zip.sha256" -Value "$hash  ets2-gps-app.zip" -Encoding ASCII
+Set-Content -Path "$zip.sha256" -Value "$hash  routesync-app.zip" -Encoding ASCII
 $zipInfo = Get-Item $zip
 Write-Host ("Archive application : {0} ({1:N0} octets, sha256 {2}...)" -f $zipInfo.Name, $zipInfo.Length, $hash.Substring(0, 12))
 
@@ -136,7 +136,7 @@ $isccCandidates = @(
 )
 $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup introuvable (ISCC.exe). Installez-le depuis https://jrsoftware.org/isdl.php' }
-& $iscc "/DMyAppVersion=$ver" (Join-Path $root 'installer\ets2-gps.iss') | Out-Host
+& $iscc "/DMyAppVersion=$ver" (Join-Path $root 'installer\routesync.iss') | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Echec de la compilation Inno Setup (code $LASTEXITCODE)" }
 $setup = Join-Path $dist "RouteSync-Setup-$ver.exe"
 if (-not (Test-Path $setup)) { throw 'Installateur non trouve apres compilation' }

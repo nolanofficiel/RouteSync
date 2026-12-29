@@ -1,9 +1,9 @@
-/* ETS2 GPS — page Parametres : diagnostic, test telephone, preferences, demarrage auto, journal. */
+/* RouteSync — page Parametres : diagnostic, test telephone, preferences, demarrage auto, journal. */
 (() => {
   'use strict';
 
-  const PREFS_KEY = 'ets2gps:prefs';
-  const TOKEN_KEY = 'ets2gps:token';
+  const PREFS_KEY = 'routesync:prefs';
+  const TOKEN_KEY = 'routesync:token';
   const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true };
   const $ = (id) => document.getElementById(id);
 
@@ -203,13 +203,13 @@
     const sec = diag.security || {};
     const lanOnly = sec.lanOnly !== false;
     setClassVal($('d-lan'), lanOnly ? 'Réseau local uniquement (adresses privées)' : 'Ouvert depuis Internet (IP de la box, jeton obligatoire)', lanOnly ? 'ok' : 'warn');
-    setClassVal($('d-token'), sec.tokenRequired ? "Requis (accès public ou ETS2_GPS_TOKEN)" : 'Non requis (réseau local)', sec.tokenRequired ? 'ok' : '');
+    setClassVal($('d-token'), sec.tokenRequired ? "Requis (accès public ou ROUTESYNC_TOKEN)" : 'Non requis (réseau local)', sec.tokenRequired ? 'ok' : '');
     $('d-ws').textContent = String(diag.wsClients ?? 0);
 
     // Serveur
     $('d-version').textContent = diag.version || '—';
     setClassVal($('d-exe'), t.serverExeFound ? 'Oui' : 'Non trouvé (voir README)', t.serverExeFound ? 'ok' : 'warn');
-    setClassVal($('d-telemauto'), t.autostartEnabled ? 'Activé' : 'Désactivé (ETS2_GPS_TELEM_AUTOSTART=0)', t.autostartEnabled ? 'ok' : '');
+    setClassVal($('d-telemauto'), t.autostartEnabled ? 'Activé' : 'Désactivé (ROUTESYNC_TELEM_AUTOSTART=0)', t.autostartEnabled ? 'ok' : '');
     $('d-uptime').textContent = formatAgo(diag.uptimeS);
 
     const auto = diag.autostart || {};
@@ -423,10 +423,10 @@
     } else if (info.updateAvailable) {
       msg.textContent = info.autoUpdate
         ? "La mise à jour s'installe automatiquement quand le serveur démarre. Vous pouvez aussi l'installer tout de suite avec le bouton."
-        : 'Mise à jour automatique désactivée (ETS2_GPS_AUTO_UPDATE=0) : utilisez le bouton pour installer.';
+        : 'Mise à jour automatique désactivée (ROUTESYNC_AUTO_UPDATE=0) : utilisez le bouton pour installer.';
       msg.className = 'set-dim';
     } else {
-      msg.textContent = info.autoUpdate ? 'Recherche automatique activée.' : 'Recherche automatique désactivée (ETS2_GPS_AUTO_UPDATE=0).';
+      msg.textContent = info.autoUpdate ? 'Recherche automatique activée.' : 'Recherche automatique désactivée (ROUTESYNC_AUTO_UPDATE=0).';
       msg.className = 'set-dim';
     }
     $('btn-update-check').disabled = Boolean(updateBusy || info.applying || info.status === 'checking');
