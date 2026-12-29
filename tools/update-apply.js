@@ -108,11 +108,17 @@ async function main() {
     const exe = path.join(appDir, 'RouteSync.exe');
     if (fs.existsSync(exe)) {
       try {
-        const deskArgs = ['--tray'];
+        // Meme etat qu'avant la mise a jour : fenetre ouverte -> relance visible ; sinon en arriere-plan.
+        let wasVisible = false;
+        try {
+          const marker = path.join(process.env.LOCALAPPDATA || '', 'RouteSync', 'visible');
+          if (fs.existsSync(marker)) wasVisible = fs.readFileSync(marker, 'utf8').trim() === '1';
+        } catch (_) { /* defaut : arriere-plan */ }
+        const deskArgs = wasVisible ? [] : ['--tray'];
         if (process.env.PORT) deskArgs.push('--port', String(process.env.PORT));
         const app = spawn(exe, deskArgs, { cwd: appDir, detached: true, stdio: 'ignore', env: { ...process.env } });
         app.unref();
-        log(`RouteSync.exe relance (PID ${app.pid}, serveur ${up ? 'pret' : 'en attente'})`);
+        log(`RouteSync.exe relance (PID ${app.pid}, ${wasVisible ? 'fenetre visible' : 'arriere-plan'}, serveur ${up ? 'pret' : 'en attente'})`);
       } catch (err) { log(`Relance de RouteSync.exe impossible : ${err.message}`); }
     }
   }

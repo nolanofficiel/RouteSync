@@ -2,7 +2,7 @@
  * Les donnees live (/api/*, /ws) et les tuiles (/tiles/*) ne sont jamais mises en cache.
  * Le service worker ne s'active qu'en HTTPS ou sur localhost (contexte securise).
  */
-const CACHE = 'ets2-gps-shell-v4';
+const CACHE = 'ets2-gps-shell-v5';
 const SHELL = [
   '/',
   '/index.html',

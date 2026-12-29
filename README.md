@@ -10,7 +10,7 @@ en cours, **en temps réel depuis le jeu**.
 - **États réels** : `CONNECTÉ`, `JEU EN PAUSE`, `JEU DÉCONNECTÉ`, `DONNÉES INDISPONIBLES`, `Aucune livraison en cours`.
 - **Carte ETS2** (routes, autoroutes, villes, intersections) avec marqueur camion orienté et destination réelle de la livraison.
 - **PWA** : ajout à l'écran d'accueil, plein écran, écran maintenu allumé (selon navigateur/contexte HTTPS).
-- **Application Windows `RouteSync.exe`** : fenêtre dédiée avec la carte GPS intégrée, boutons pour démarrer/arrêter le serveur et la télémétrie, installation/réparation de la télémétrie, icône près de l'horloge. Fermer la fenêtre la garde active en arrière-plan (serveur + télémétrie) ; « Quitter complètement » arrête tout.
+- **Application Windows `RouteSync.exe`** : fenêtre dédiée avec la carte GPS intégrée, numéro de version affiché dans la barre, bouton **Mettre à jour** quand une version plus récente est publiée, boutons pour démarrer/arrêter le serveur et la télémétrie, installation/réparation de la télémétrie, icône près de l'horloge. Fermer la fenêtre la garde active en arrière-plan (serveur + télémétrie) ; « Quitter complètement » arrête tout.
 - **Page Paramètres** : diagnostic connexion jeu/télémétrie, adresses IP/port, test de communication, préférences d'affichage, démarrage automatique, journal technique.
 
 > Étude des dépôts, limites du SDK et choix techniques : [docs/AUDIT.md](docs/AUDIT.md)
@@ -249,7 +249,7 @@ La version de l'application est celle de `package.json` (`"version": "1.0.0"`). 
 
 1. Au démarrage (4 s après l'écoute) puis toutes les 6 h, le serveur interroge `https://api.github.com/repos/nolanofficiel/gps_eurotruck/releases/latest`.
 2. Si le tag est plus récent que la version installée et que la release contient `ets2-gps-app.zip`, le statut passe à « Mise à jour disponible » (journal technique + carte **Paramètres → Mise à jour automatique**).
-3. Avec `ETS2_GPS_AUTO_UPDATE=1` (défaut), le serveur télécharge l'archive, contrôle son empreinte SHA-256 (`ets2-gps-app.zip.sha256`), l'extrait, puis `tools/update-apply.js` attend l'arrêt du serveur, copie les nouveaux fichiers et relance le serveur. La page se reconnecte seule. Si l'application de bureau `RouteSync.exe` est ouverte, elle est fermée, mise à jour, puis relancée en arrière-plan.
+3. Avec `ETS2_GPS_AUTO_UPDATE=1` (défaut), le serveur télécharge l'archive, contrôle son empreinte SHA-256 (`ets2-gps-app.zip.sha256`), l'extrait, puis `tools/update-apply.js` attend l'arrêt du serveur, copie les nouveaux fichiers et relance le serveur. La page se reconnecte seule. Si l'application de bureau `RouteSync.exe` est ouverte, elle est fermée, mise à jour, puis relancée dans le même état (fenêtre ouverte ou arrière-plan). Le bouton **Mettre à jour (vX.Y.Z)** de la barre de l'application permet aussi de lancer la mise à jour à la main dès qu'elle est détectée.
 4. Sans installation automatique (ou si elle échoue), le bouton **Installer la version vX.Y.Z** dans Paramètres lance la même procédure.
 
 **Publier une nouvelle version** (exemple v1.0.1) :

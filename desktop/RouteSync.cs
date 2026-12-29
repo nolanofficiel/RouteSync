@@ -117,12 +117,13 @@ namespace RouteSyncApp
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
 
         private DoubleBufferedPanel header;
-        private Label lblBrand, lblHint, lblServer, lblTelemetry, lblGame, lblWebError;
-        private Button btnCarte, btnParams, btnServer, btnTelemetry, btnInstall;
+        private PictureBox picLogo;
+        private Label lblBrand, lblVersion, lblHint, lblServer, lblTelemetry, lblGame, lblWebError;
+        private Button btnCarte, btnParams, btnServer, btnTelemetry, btnInstall, btnUpdate;
         private WebView2 web;
         private NotifyIcon tray;
         private ContextMenuStrip trayMenu;
-        private ToolStripMenuItem miShow, miServer, miTelemetry, miInstall, miAutostart, miQuit;
+        private ToolStripMenuItem miShow, miServer, miTelemetry, miInstall, miUpdate, miAutostart, miQuit;
         private System.Windows.Forms.Timer pollTimer;
 
         // Etat
@@ -140,14 +141,18 @@ namespace RouteSyncApp
         private bool trayBalloonShown;
         private string startError;
         private DateTime lastStartAttempt = DateTime.MinValue;
+        private string appVersion = "";
+        private bool updateAvailable, updateApplying, updateBusy;
+        private string updateLatest = "", updateStatus = "";
 
         public MainForm(Options o)
         {
             opts = o;
             baseUrl = "http://127.0.0.1:" + opts.Port;
             allowVisible = !opts.Tray;
+            appVersion = ReadLocalVersion();
 
-            Text = "RouteSync";
+            Text = "RouteSync" + (appVersion.Length > 0 ? " v" + appVersion : "");
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
             BackColor = Bg;
             ClientSize = new Size(1280, 800);
@@ -206,8 +211,16 @@ namespace RouteSyncApp
             header.BackColor = PanelBg;
             header.Paint += HeaderPaint;
 
+            picLogo = new PictureBox();
+            picLogo.SizeMode = PictureBoxSizeMode.Zoom;
+            picLogo.BackColor = PanelBg;
+            picLogo.TabStop = false;
+            try { using (Icon ic = Icon.ExtractAssociatedIcon(Application.ExecutablePath)) { picLogo.Image = ic.ToBitmap(); } } catch (Exception) { }
+
             lblBrand = NewLabel("RouteSync", BrandFont, TextCol);
             lblBrand.AutoEllipsis = false;
+            lblVersion = NewLabel("", NormFont, Muted);
+            lblVersion.AutoEllipsis = false;
 
             btnCarte = NewFlatButton("Carte", PanelBg, BtnHover);
             btnCarte.FlatAppearance.BorderSize = 0;
@@ -226,19 +239,30 @@ namespace RouteSyncApp
             btnInstall = NewFlatButton("Installer / réparer la télémétrie", BtnBg, BtnHover);
             btnInstall.Click += delegate { InstallTelemetry(); };
 
+            btnUpdate = NewFlatButton("Mettre à jour", Accent, Color.FromArgb(255, 194, 56));
+            btnUpdate.ForeColor = Color.FromArgb(27, 19, 0);
+            btnUpdate.Font = BoldFont;
+            btnUpdate.FlatAppearance.BorderColor = Accent;
+            btnUpdate.FlatAppearance.MouseDownBackColor = Color.FromArgb(230, 158, 0);
+            btnUpdate.Visible = false;
+            btnUpdate.Click += delegate { ApplyUpdate(); };
+
             btnTelemetry = NewFlatButton("Arrêter la télémétrie", BtnBg, BtnHover);
             btnTelemetry.Click += delegate { ToggleTelemetry(); };
 
             btnServer = NewFlatButton("Arrêter le serveur", BtnBg, BtnHover);
             btnServer.Click += delegate { if (serverUp) StopServer(); else StartServer(); };
 
+            header.Controls.Add(picLogo);
             header.Controls.Add(lblBrand);
+            header.Controls.Add(lblVersion);
             header.Controls.Add(btnCarte);
             header.Controls.Add(btnParams);
             header.Controls.Add(lblHint);
             header.Controls.Add(lblServer);
             header.Controls.Add(lblTelemetry);
             header.Controls.Add(lblGame);
+            header.Controls.Add(btnUpdate);
             header.Controls.Add(btnInstall);
             header.Controls.Add(btnTelemetry);
             header.Controls.Add(btnServer);
@@ -290,6 +314,9 @@ namespace RouteSyncApp
             miTelemetry.Click += delegate { ToggleTelemetry(); };
             miInstall = new ToolStripMenuItem("Installer / réparer la télémétrie…");
             miInstall.Click += delegate { InstallTelemetry(); };
+            miUpdate = new ToolStripMenuItem("Mettre à jour");
+            miUpdate.Visible = false;
+            miUpdate.Click += delegate { ApplyUpdate(); };
             miAutostart = new ToolStripMenuItem("Lancer au démarrage avec Windows");
             miAutostart.Click += delegate { ToggleAutostart(); };
             miQuit = new ToolStripMenuItem("Quitter complètement (arrête serveur et télémétrie)");
@@ -300,6 +327,7 @@ namespace RouteSyncApp
             trayMenu.Items.Add(miServer);
             trayMenu.Items.Add(miTelemetry);
             trayMenu.Items.Add(miInstall);
+            trayMenu.Items.Add(miUpdate);
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add(miAutostart);
             trayMenu.Items.Add(new ToolStripSeparator());
@@ -334,10 +362,12 @@ namespace RouteSyncApp
             int h = ClientSize.Height;
             header.SetBounds(0, 0, w, HeaderH);
 
-            // Ligne 1 : marque + navigation (gauche), etats (droite).
-            lblBrand.SetBounds(16, 12, 130, 28);
-            btnCarte.SetBounds(152, 8, 82, 36);
-            btnParams.SetBounds(236, 8, 104, 36);
+            // Ligne 1 : logo + marque + version + navigation (gauche), etats (droite).
+            picLogo.SetBounds(12, 11, 32, 32);
+            lblBrand.SetBounds(52, 12, 102, 28);
+            lblVersion.SetBounds(160, 16, 74, 22);
+            btnCarte.SetBounds(244, 8, 82, 36);
+            btnParams.SetBounds(328, 8, 104, 36);
 
             int right = w - 16;
             int gw = TextRenderer.MeasureText(lblGame.Text, StatusFont).Width + 4;
@@ -358,6 +388,11 @@ namespace RouteSyncApp
             bx = PlaceButton(btnTelemetry, bx, by, bh);
             bx -= 8;
             bx = PlaceButton(btnInstall, bx, by, bh);
+            if (btnUpdate.Visible)
+            {
+                bx -= 8;
+                bx = PlaceButton(btnUpdate, bx, by + 1, bh - 2);
+            }
 
             lblHint.SetBounds(16, 63, Math.Max(60, bx - 16 - 20), 20);
 
@@ -489,6 +524,7 @@ namespace RouteSyncApp
             if (initialized) return;
             initialized = true;
             LayoutAll();
+            WriteVisibilityMarker();
             InitWebView();
             MigrateLegacyAutostart();
             pollTimer.Start();
@@ -513,7 +549,31 @@ namespace RouteSyncApp
             ShowInTaskbar = true;
             Activate();
             BringToFront();
+            WriteVisibilityMarker();
             if (webFailed && !webReady) InitWebView();
+        }
+
+        // Fichier lu par tools/update-apply.js : fenetre ouverte ou en arriere-plan
+        // avant la mise a jour, pour relancer l'application dans le meme etat.
+        private static string MarkerFile
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RouteSync", "visible"); }
+        }
+
+        private void WriteVisibilityMarker()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(MarkerFile));
+                File.WriteAllText(MarkerFile, Visible ? "1" : "0");
+            }
+            catch (Exception) { }
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (initialized) WriteVisibilityMarker();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -522,6 +582,7 @@ namespace RouteSyncApp
             {
                 e.Cancel = true;
                 Hide();
+                WriteVisibilityMarker();
                 if (!trayBalloonShown && tray != null)
                 {
                     trayBalloonShown = true;
@@ -539,6 +600,24 @@ namespace RouteSyncApp
             try { if (pollTimer != null) pollTimer.Stop(); } catch (Exception) { }
             try { if (tray != null) { tray.Visible = false; tray.Dispose(); } } catch (Exception) { }
             base.OnFormClosed(e);
+        }
+
+        /* ===================== Version de l'application ===================== */
+
+        private string ReadLocalVersion()
+        {
+            try
+            {
+                string file = Path.Combine(opts.AppDir, "package.json");
+                if (File.Exists(file))
+                {
+                    Dictionary<string, object> pkg = AsDict(json.DeserializeObject(File.ReadAllText(file, Encoding.UTF8)));
+                    string v = DictStr(pkg, "version");
+                    if (v.Length > 0) return v;
+                }
+            }
+            catch (Exception) { }
+            return "";
         }
 
         /* ===================== Requetes HTTP locales ===================== */
@@ -565,10 +644,30 @@ namespace RouteSyncApp
                 using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                     return sr.ReadToEnd();
             }
+            catch (WebException ex)
+            {
+                // Reponse d'erreur JSON (400, 409, 500...) : on renvoie le corps pour afficher le vrai message.
+                try
+                {
+                    if (ex.Response != null)
+                    {
+                        using (HttpWebResponse resp = (HttpWebResponse)ex.Response)
+                        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                            return sr.ReadToEnd();
+                    }
+                }
+                catch (Exception) { }
+                return null;
+            }
             catch (Exception)
             {
                 return null;
             }
+        }
+
+        private static bool IsPingOk(string body)
+        {
+            return body != null && body.IndexOf("\"ok\":true", StringComparison.Ordinal) >= 0;
         }
 
         private static Dictionary<string, object> AsDict(object o) { return o as Dictionary<string, object>; }
@@ -601,7 +700,7 @@ namespace RouteSyncApp
             {
                 Dictionary<string, object> r = new Dictionary<string, object>();
                 string ping = TryRequest("GET", baseUrl + "/api/ping", null, 1000);
-                if (ping == null) { r["up"] = false; return r; }
+                if (!IsPingOk(ping)) { r["up"] = false; return r; }
                 r["up"] = true;
                 try
                 {
@@ -625,6 +724,14 @@ namespace RouteSyncApp
                                 r["telemReachable"] = DictBool(t, "reachable");
                                 r["telemExe"] = DictBool(t, "serverExeFound");
                                 r["telemStopped"] = DictBool(t, "stoppedByUser");
+                            }
+                            Dictionary<string, object> u = AsDict(d.ContainsKey("update") ? d["update"] : null);
+                            if (u != null)
+                            {
+                                r["updAvailable"] = DictBool(u, "updateAvailable");
+                                r["updLatest"] = DictStr(u, "latest");
+                                r["updApplying"] = DictBool(u, "applying");
+                                r["updStatus"] = DictStr(u, "status");
                             }
                         }
                     }
@@ -664,6 +771,11 @@ namespace RouteSyncApp
                     telemExeFound = r.ContainsKey("telemExe") && (bool)r["telemExe"];
                     telemStoppedByUser = r.ContainsKey("telemStopped") && (bool)r["telemStopped"];
                     gameStatus = r.ContainsKey("status") ? Convert.ToString(r["status"]) : "";
+                    updateAvailable = r.ContainsKey("updAvailable") && (bool)r["updAvailable"];
+                    updateLatest = r.ContainsKey("updLatest") ? Convert.ToString(r["updLatest"]) : "";
+                    updateStatus = r.ContainsKey("updStatus") ? Convert.ToString(r["updStatus"]) : "";
+                    updateApplying = (r.ContainsKey("updApplying") && (bool)r["updApplying"])
+                        || updateStatus == "downloading" || updateStatus == "extracting" || updateStatus == "applying";
                 }
             }
 
@@ -697,7 +809,7 @@ namespace RouteSyncApp
                 string err = null;
                 try
                 {
-                    if (TryRequest("GET", baseUrl + "/api/ping", null, 700) == null)
+                    if (!IsPingOk(TryRequest("GET", baseUrl + "/api/ping", null, 700)))
                     {
                         string node = Path.Combine(opts.AppDir, "runtime", "node.exe");
                         if (!File.Exists(node)) node = "node.exe";
@@ -711,7 +823,7 @@ namespace RouteSyncApp
                         DateTime end = DateTime.UtcNow.AddSeconds(20);
                         while (DateTime.UtcNow < end)
                         {
-                            if (TryRequest("GET", baseUrl + "/api/ping", null, 700) != null) { ok = true; break; }
+                            if (IsPingOk(TryRequest("GET", baseUrl + "/api/ping", null, 700))) { ok = true; break; }
                             Thread.Sleep(250);
                         }
                         if (!ok) err = "Le serveur ne répond pas (démarrage impossible). Vérifiez le journal dans Paramètres.";
@@ -751,7 +863,7 @@ namespace RouteSyncApp
                 DateTime end = DateTime.UtcNow.AddSeconds(6);
                 while (DateTime.UtcNow < end)
                 {
-                    if (TryRequest("GET", baseUrl + "/api/ping", null, 450) == null) { stopped = true; break; }
+                    if (!IsPingOk(TryRequest("GET", baseUrl + "/api/ping", null, 450))) { stopped = true; break; }
                     Thread.Sleep(200);
                 }
                 if (!stopped) KillPortProcess(opts.Port);
@@ -847,6 +959,51 @@ namespace RouteSyncApp
             });
         }
 
+        private void ApplyUpdate()
+        {
+            if (updateBusy || updateApplying || !serverUp || !updateAvailable) return;
+            updateBusy = true;
+            UpdateUi();
+            Task.Run(delegate
+            {
+                string resp = TryRequest("POST", baseUrl + "/api/update/apply", "{}", 30000);
+                bool ok = false;
+                string err = null;
+                if (resp != null)
+                {
+                    try
+                    {
+                        Dictionary<string, object> d = AsDict(json.DeserializeObject(resp));
+                        if (d != null)
+                        {
+                            ok = DictBool(d, "ok");
+                            if (!ok)
+                            {
+                                err = DictStr(d, "message");
+                                if (err.Length == 0) err = DictStr(d, "error");
+                            }
+                        }
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                }
+                else err = "Pas de réponse du serveur.";
+                try
+                {
+                    BeginInvoke((Action)(delegate
+                    {
+                        if (!ok)
+                        {
+                            updateBusy = false;
+                            UpdateUi();
+                            MessageBox.Show(this, "Mise à jour impossible : " + (err != null && err.Length > 0 ? err : "erreur inconnue"), "RouteSync", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                        PollTick();
+                    }));
+                }
+                catch (Exception) { updateBusy = false; }
+            });
+        }
+
         private void InstallTelemetry()
         {
             if (busyInstall || busyTelemetry) return;
@@ -927,7 +1084,7 @@ namespace RouteSyncApp
                         DateTime end = DateTime.UtcNow.AddSeconds(6);
                         while (DateTime.UtcNow < end)
                         {
-                            if (TryRequest("GET", baseUrl + "/api/ping", null, 450) == null) break;
+                            if (!IsPingOk(TryRequest("GET", baseUrl + "/api/ping", null, 450))) break;
                             Thread.Sleep(200);
                         }
                     }
@@ -1086,9 +1243,37 @@ namespace RouteSyncApp
 
             btnInstall.Text = busyInstall ? "Installation en cours…" : "Installer / réparer la télémétrie";
 
+            string shownVersion = serverUp && serverVersion.Length > 0 ? serverVersion : appVersion;
+            lblVersion.Text = shownVersion.Length > 0 ? "v" + shownVersion : "";
+            string windowTitle = "RouteSync" + (shownVersion.Length > 0 ? " v" + shownVersion : "");
+            if (Text != windowTitle) Text = windowTitle;
+
+            bool updBusy = updateBusy || updateApplying;
+            if (updBusy)
+            {
+                btnUpdate.Visible = true;
+                btnUpdate.Enabled = false;
+                btnUpdate.Text = "Mise à jour en cours…";
+            }
+            else if (serverUp && updateAvailable && !busyInstall)
+            {
+                btnUpdate.Visible = true;
+                btnUpdate.Enabled = !busyTelemetry;
+                btnUpdate.Text = "Mettre à jour" + (updateLatest.Length > 0 ? " (v" + updateLatest + ")" : "");
+            }
+            else
+            {
+                btnUpdate.Visible = false;
+            }
+
             if (busyInstall)
             {
                 lblHint.Text = "Installation de la télémétrie : acceptez la demande d'autorisation administrateur si elle s'affiche.";
+                lblHint.ForeColor = Accent;
+            }
+            else if (updBusy)
+            {
+                lblHint.Text = "Mise à jour en cours : RouteSync va se fermer puis se relancer automatiquement.";
                 lblHint.ForeColor = Accent;
             }
             else if (!serverUp && !startingServer && startError != null)
@@ -1119,8 +1304,11 @@ namespace RouteSyncApp
                 miTelemetry.Text = telemReachable ? "Arrêter la télémétrie" : (telemExeFound ? "Démarrer la télémétrie" : "Installer la télémétrie…");
                 miTelemetry.Enabled = serverUp && !busyTelemetry && !busyInstall;
                 miInstall.Enabled = serverUp && !busyInstall;
+                miUpdate.Visible = btnUpdate.Visible;
+                miUpdate.Enabled = btnUpdate.Enabled;
+                miUpdate.Text = updBusy ? "Mise à jour en cours…" : ("Mettre à jour" + (updateLatest.Length > 0 ? " (v" + updateLatest + ")" : ""));
                 miAutostart.Checked = AutostartEnabled();
-                try { tray.Text = "RouteSync — serveur " + (serverUp ? "démarré" : "arrêté") + ", télémétrie " + (telemReachable ? "active" : "arrêtée"); } catch (Exception) { }
+                try { tray.Text = "RouteSync" + (shownVersion.Length > 0 ? " v" + shownVersion : "") + " — serveur " + (serverUp ? "démarré" : "arrêté") + ", télémétrie " + (telemReachable ? "active" : "arrêtée"); } catch (Exception) { }
             }
 
             LayoutAll();
