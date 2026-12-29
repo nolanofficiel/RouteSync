@@ -87,7 +87,7 @@ begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('firewall') then
   begin
     ShellExec('runas', ExpandConstant('{sys}\cmd.exe'),
-      '/c netsh advfirewall firewall delete rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" >nul 2>&1 & netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 >nul',
+      '/c netsh advfirewall firewall delete rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" >nul 2>&1 & netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any profile=any >nul',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;

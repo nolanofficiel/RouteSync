@@ -111,7 +111,7 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 
 1. Dans **Paramètres → Accès depuis Internet (IP de la box)**, cochez **Autoriser l'accès depuis Internet**. L'application génère un **jeton d'accès** (obligatoire en accès public) et affiche l'adresse à ouvrir, jeton compris : `http://IP-BOX:2000/?token=…`.
 2. Sur la box (interface d'administration, souvent `192.168.0.1` ou `192.168.1.1`), créez une **redirection de port** TCP : port externe `2000` (ou celui indiqué dans « Port externe ») → port `2000` de l'IP locale du PC (affichée dans Paramètres → Téléphone & réseau local). Selon la box : « NAT / PAT », « Redirection de ports », « Port forwarding ».
-3. Le Pare-feu Windows doit autoriser le port 2000 (l'installateur crée la règle « ETS2 GPS COMPANION SERVER (PORT 2000) »).
+3. Le Pare-feu Windows doit autoriser le port 2000 **depuis Internet** : la règle « ETS2 GPS COMPANION SERVER (PORT 2000) » créée par l'installateur convient (toutes adresses). Si vous l'avez créée à la main avec `remoteip=localsubnet`, supprimez-la et recréez-la sans restriction : `netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any` (en administrateur).
 4. Sur le téléphone en 4G/5G (Wi-Fi coupé), ouvrez l'adresse affichée : le jeton est mémorisé par le téléphone.
 5. Si le port externe n'est pas 2000, saisissez-le dans **Port externe** puis **OK**. Si l'IP publique change (redémarrage de la box), cliquez **Actualiser l'IP publique**.
 6. Si la box est en **CGNAT** (IP publique partagée par l'opérateur) ou si l'opérateur bloque les ports, la redirection ne fonctionne pas : utilisez un VPN (WireGuard, Tailscale).
