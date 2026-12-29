@@ -134,6 +134,9 @@ function readJson(file) {
 const MAP_INFO = readJson(path.join(ETS2_DATA_DIR, 'TileMapInfo.json')) || FALLBACK_MAP_INFO;
 const CITIES_RAW = readJson(path.join(ETS2_DATA_DIR, 'Cities.json')) || [];
 const MAX_TILE_ZOOM = Number.isFinite(Number(MAP_INFO.maxZoom)) ? Number(MAP_INFO.maxZoom) : 8;
+const DLC_REGIONS = readJson(path.join(ETS2_DATA_DIR, 'DlcRegions.json')) || [];
+const MAP_DLC_ARCHIVES = DLC_REGIONS.map((region) => region && region.Archive).filter(Boolean);
+const MAP_BACKGROUND = readJson(path.join(ETS2_DATA_DIR, 'Background.json')) || null;
 
 function normalizeName(value) {
   return String(value || '')
@@ -174,7 +177,7 @@ const CITY_LIST = CITIES_RAW.map((city) => {
   const localized = city.LocalizedNames || {};
   const display = localized.fr_fr || city.Name;
   const aliases = [...new Set([city.Name, localized.fr_fr, localized.en_gb].filter(Boolean))];
-  return { n: display, a: aliases, x: Number(city.CenterX), z: Number(city.CenterY) };
+  return { n: display, a: aliases, x: Number(city.CenterX), z: Number(city.CenterY), archive: city.SourceArchive || 'base_map.scs' };
 });
 
 /* ===================== Normalisation telemetrie ETS2 ===================== */
@@ -1274,6 +1277,7 @@ function buildDiag() {
     roads: roads.getStatus(),
     trail: { count: trail.count, segments: trail.segments.length, version: trail.version },
     route: { active: Boolean(navState.points), version: navState.routeVersion, destCity: navState.destCity },
+    dlcs: (() => { const scan = scanOwnedDlcs(); return { scanned: Boolean(scan.gameDir), gameDir: scan.gameDir, owned: scan.owned, archives: MAP_DLC_ARCHIVES }; })(),
     logs: LOGS.slice(-40),
   };
 }
@@ -1416,7 +1420,10 @@ function isValidGameDir(dir) {
 function findGameDir() {
   const candidates = [];
   const saved = readJson(CONFIG_FILE);
-  if (saved && typeof saved.gamePath === 'string' && saved.gamePath) candidates.push(saved.gamePath);
+  if (saved && typeof saved.gamePath === 'string' && saved.gamePath) {
+    if (isValidGameDir(saved.gamePath)) return saved.gamePath.replace(/\//g, '\\');
+    candidates.push(saved.gamePath);
+  }
   // 1) Processus du jeu en cours d'execution
   const procPath = runPs('(Get-Process eurotrucks2 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path)');
   if (procPath) candidates.push(path.resolve(procPath, '..', '..', '..'));
@@ -1449,6 +1456,40 @@ function findGameDir() {
     if (isValidGameDir(c)) return c.replace(/\//g, '\\');
   }
   return null;
+}
+
+// DLC de carte possedes : fichiers dlc_*.scs presents dans le dossier du jeu.
+// La carte de base (base_map.scs) est toujours presente avec le jeu.
+const DLC_SCAN_TTL_MS = 10000;
+let dlcScanCache = { at: 0, gameDir: null, owned: null };
+
+function scanOwnedDlcs() {
+  if (dlcScanCache.at && Date.now() - dlcScanCache.at < DLC_SCAN_TTL_MS) return dlcScanCache;
+  let gameDir = null;
+  try { gameDir = findGameDir(); } catch (_) { /* jeu introuvable */ }
+  let owned = null;
+  if (gameDir) {
+    const found = new Set();
+    for (const dir of [gameDir, path.join(gameDir, 'dlc')]) {
+      let entries = [];
+      try { entries = fs.readdirSync(dir); } catch (_) { continue; }
+      for (const name of entries) found.add(String(name).toLowerCase());
+    }
+    owned = MAP_DLC_ARCHIVES.filter((archive) => found.has(archive.toLowerCase()));
+    if (!owned.includes('base_map.scs')) owned.unshift('base_map.scs');
+  }
+  dlcScanCache = { at: Date.now(), gameDir, owned };
+  return dlcScanCache;
+}
+
+function publicCity(city) {
+  return { n: city.n, a: city.a, x: city.x, z: city.z };
+}
+
+function visibleCities(scan) {
+  if (!scan || !Array.isArray(scan.owned)) return CITY_LIST;
+  const owned = new Set(scan.owned);
+  return CITY_LIST.filter((city) => owned.has(city.archive));
 }
 
 async function waitTelemetry(timeoutMs) {
@@ -1831,7 +1872,15 @@ async function handleRequest(req, res) {
 
   if (pathname === '/api/cities') {
     if (req.method !== 'GET' && req.method !== 'HEAD') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
-    sendJson(req, res, 200, { version: MAP_VERSION, info: MAP_INFO, cities: CITY_LIST }, { 'Cache-Control': 'public, max-age=3600' });
+    const scan = scanOwnedDlcs();
+    sendJson(req, res, 200, {
+      version: MAP_VERSION,
+      info: MAP_INFO,
+      cities: visibleCities(scan).map(publicCity),
+      dlcs: { scanned: Boolean(scan.gameDir), owned: scan.owned, archives: MAP_DLC_ARCHIVES },
+      regions: DLC_REGIONS,
+      background: MAP_BACKGROUND ? { bounds: MAP_BACKGROUND.bounds, image: '/media/map-background.jpg' } : null,
+    }, { 'Cache-Control': 'no-store' });
     return;
   }
 

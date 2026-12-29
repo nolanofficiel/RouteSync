@@ -120,7 +120,8 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 ## 6. Application web (PWA)
 
 - **Vanilla JS + Leaflet 1.9.4 local** (aucun build, aucune dépendance runtime côté navigateur).
-- **Carte** : `CRS.Simple`, tuiles 512 px `/tiles/{z}/{x}/{y}.png`, bornes du monde `[-512..0] × [0..512]`, marqueur camion SVG orienté, marqueur destination réel, étiquettes de villes (zoom ≥ 5).
+- **Carte** : `CRS.Simple`, bornes du monde `[-512..0] × [0..512]`. Trois calques sous les marqueurs : **fond officiel terre / mer / côtes** (`public/media/map-background.jpg`, image `map0–3.dds` de l'ETS2-map-toolkit recolorée pour le thème sombre, placée dans le pane `map-bg` z-index 150 avec les bornes `data/ets2/Background.json`), **tuiles de routes transparentes** 512 px `/tiles/{z}/{x}/{y}.png` (pane `tilePane` 200), **masque des DLC non possédés** (polygones `data/ets2/DlcRegions.json` des archives absentes de `dlcs.owned`, pane `dlc-mask` z-index 450, au-dessus des tracés et sous les marqueurs). Marqueur camion SVG orienté, marqueur destination réel, étiquettes de villes des DLC possédés uniquement (zoom ≥ 5).
+- **DLC scannés** : `GET /api/cities` renvoie `dlcs` (`owned` = `base_map.scs` + fichiers `dlc_*.scs` présents dans le dossier du jeu, cache 10 s), `regions` (polygones des DLC) et `background` (bornes de l'image). Si le jeu est introuvable, aucun masque n'est appliqué et toutes les villes restent affichées.
 - **Mise en page** : priorité paysage (carte plein écran + blocs flottants : vitesse à gauche, navigation en bas à gauche, livraison/camion à droite, outils carte). **Téléphone** : bandeau **prochaine direction** en haut (`#guidance` : flèche SVG, distance, instruction, ligne « Puis » avec le virage suivant) calculé dans `computeGuidanceData` à partir du tracé jaune réel (`/api/route`), de la position du camion et de l'échelle déduite de `navigation.distanceM` ; détection des virages par angle de cap (fenêtre 12 unités) : tout droit, légèrement/à droite/gauche, demi-tour, arrivée. **Portrait** : carte plein écran, pastille vitesse + limitation en bas à gauche, bouton **Recentrer** rond jaune en bas à droite visible seulement hors suivi (`body.is-following`), feuille du bas avec poignée (`.sheet-grip-bar`) : glisser vers le haut ou toucher la barre ouvre la feuille « Détails » (`body.sheet-open`), glisser vers le bas la referme. **Vue** : 3D inclinée en suivi rapproché (`body.view-3d`, cap du camion en haut, rotation `--map-rot`), 2D vue du dessus nord en haut dès que la carte est déplacée au doigt ou que le zoom passe sous 6 (`applyViewMode`, `computeView3d`) ; plus de bouton 3D/2D manuel. Adaptation aux petits écrans paysage (`max-height: 470px`).
 - **Préférences d'affichage** (localStorage, par appareil) : panneaux livraison/camion, suivi camion, noms de villes, écran maintenu allumé.
 - **PWA** : `manifest.webmanifest` + `sw.js` (coque en cache, réseau seul pour `/api/*`, `/ws`, `/tiles/*`). Service worker, invite d'installation et Wake Lock ne s'activent qu'en contexte sécurisé (HTTPS/localhost).
@@ -138,7 +139,7 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 | `public/settings.js` | Diagnostic, test de communication, préférences, autostart, installation PWA, journal. |
 | `tools/trucksim/` | DLL du plugin (x64/x86). |
 | `tools/telemetry-reader/` | Lecteur de télémétrie intégré `RouteSyncTelemetry.exe` (sources GPL-3.0, `Newtonsoft.Json.dll`, licence). |
-| `data/ets2/` | `Cities.json`, `TileMapInfo.json` (ETS2-map-toolkit). |
+| `data/ets2/` | `Cities.json`, `TileMapInfo.json`, `DlcRegions.json` (polygones des DLC par archive, coordonnées arrondies), `Background.json` (bornes du fond de carte) — source ETS2-map-toolkit. |
 
 ## 8. Tests
 

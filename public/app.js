@@ -113,6 +113,10 @@
   let destKey = '';
   let cityLabelLayer = null;
   let cityLabelKey = '';
+  let mapBackground = null;
+  let mapDlcRegions = [];
+  let mapOwnedDlcs = null;
+  let dlcMaskLayer = null;
   let follow = prefs.follow;
   let view3d = false;
   let bearing = 0; // rotation appliquee a la carte en vue 3D (degres CSS)
@@ -142,6 +146,25 @@
     return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
 
+  // Masque sombre sur les DLC de carte non possedes (scannes dans le jeu).
+  function renderDlcMask() {
+    if (!mapReady || !dlcMaskLayer) return;
+    dlcMaskLayer.clearLayers();
+    if (!mapOwnedDlcs || !mapDlcRegions.length) return;
+    for (const region of mapDlcRegions) {
+      if (!region || mapOwnedDlcs.has(region.Archive)) continue;
+      for (const ring of region.Polygons || []) {
+        if (!Array.isArray(ring) || ring.length < 3) continue;
+        const latlngs = ring.map((p) => toLatLng(Number(p[0]), Number(p[1])));
+        L.polygon(latlngs, {
+          pane: 'dlc-mask', interactive: false, className: 'dlc-locked',
+          color: '#5d7891', weight: 1, opacity: 0.35,
+          fillColor: '#070c12', fillOpacity: 0.86,
+        }).addTo(dlcMaskLayer);
+      }
+    }
+  }
+
   function buildMap() {
     const worldBounds = L.latLngBounds([-512, 0], [0, 512]);
     map = L.map('map', {
@@ -158,6 +181,19 @@
       tap: true,
     });
 
+    // Fond de carte officiel (terre / mer / cotes) sous les tuiles de routes transparentes.
+    map.createPane('map-bg');
+    map.getPane('map-bg').style.zIndex = '150';
+    map.getPane('map-bg').style.pointerEvents = 'none';
+    map.createPane('dlc-mask');
+    map.getPane('dlc-mask').style.zIndex = '450';
+    map.getPane('dlc-mask').style.pointerEvents = 'none';
+    if (mapBackground && Array.isArray(mapBackground.bounds)) {
+      L.imageOverlay(mapBackground.image || '/media/map-background.jpg', L.latLngBounds(mapBackground.bounds), {
+        pane: 'map-bg', interactive: false, className: 'map-bg', alt: '',
+      }).addTo(map);
+    }
+
     L.tileLayer('/tiles/{z}/{x}/{y}.png', {
       tileSize: 512,
       bounds: worldBounds,
@@ -168,6 +204,9 @@
       updateWhenIdle: false,
       fadeAnimation: false,
     }).addTo(map);
+    dlcMaskLayer = L.layerGroup().addTo(map);
+    mapReady = true;
+    renderDlcMask();
 
     cityLabelLayer = L.layerGroup().addTo(map);
     // Exploration (gris-bleu discret) puis itineraire (jaune, comme le GPS du jeu) : sous les marqueurs.
@@ -183,7 +222,6 @@
     map.on('zoomend', () => { applyViewMode(); scheduleCityLabels(60); });
     map.on('moveend', () => scheduleCityLabels(350));
     $('map').classList.toggle('smooth-follow', follow);
-    mapReady = true;
   }
 
   function setFollow(on) {
@@ -1387,6 +1425,9 @@
       if (geo) {
         if (geo.info) info = geo.info;
         if (Array.isArray(geo.cities)) cities = geo.cities;
+        if (geo.background && Array.isArray(geo.background.bounds)) mapBackground = geo.background;
+        if (Array.isArray(geo.regions)) mapDlcRegions = geo.regions;
+        if (geo.dlcs && Array.isArray(geo.dlcs.owned)) mapOwnedDlcs = new Set(geo.dlcs.owned);
       }
     } catch (_) { /* carte avec les limites par defaut */ }
     buildMap();
