@@ -40,8 +40,40 @@ const ROADS_DIR = path.join(__dirname, '.cache', 'roads');
 const TRAIL_FILE = path.join(__dirname, '.cache', 'trail.json');
 const MAP_VERSION = process.env.ETS2_MAP_VERSION || '1.62';
 const TELEMETRY_URL = process.env.TELEMETRY_URL || 'http://127.0.0.1:31377/api/ets2/telemetry';
-const TOKEN = String(process.env.ETS2_GPS_TOKEN || '').trim();
-const ALLOW_PUBLIC = process.env.ALLOW_PUBLIC === '1';
+const ENV_TOKEN = String(process.env.ETS2_GPS_TOKEN || '').trim();
+const ENV_ALLOW_PUBLIC = process.env.ALLOW_PUBLIC === '1';
+// Configuration modifiable dans Parametres (sans redemarrer) : acces depuis Internet
+// (IP publique de la box + redirection de port) et jeton d'acces.
+const CONFIG_FILE = path.join(__dirname, '.cache', 'config.json');
+const CONFIG_RAW = (() => {
+  const data = readJson(CONFIG_FILE);
+  return data && typeof data === 'object' ? data : {};
+})();
+const access = {
+  publicAccess: ENV_ALLOW_PUBLIC || CONFIG_RAW.publicAccess === true,
+  token: ENV_TOKEN || String(CONFIG_RAW.token || '').trim(),
+  publicPort: (() => {
+    const p = Number(CONFIG_RAW.publicPort);
+    return Number.isInteger(p) && p >= 1 && p <= 65535 ? p : PORT;
+  })(),
+};
+if (access.publicAccess && !access.token) access.token = crypto.randomBytes(16).toString('hex');
+
+function saveConfig() {
+  try {
+    fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
+    const data = readJson(CONFIG_FILE) || {};
+    data.publicAccess = access.publicAccess;
+    if (!ENV_TOKEN) data.token = access.token;
+    data.publicPort = access.publicPort;
+    const tmp = `${CONFIG_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    fs.renameSync(tmp, CONFIG_FILE);
+  } catch (err) {
+    log('error', `Enregistrement de la configuration impossible : ${err.message}`);
+  }
+}
+if (access.publicAccess && !ENV_TOKEN) saveConfig();
 const ALLOWED_ORIGINS = String(process.env.ETS2_GPS_ORIGINS || '')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const TLS_CERT = process.env.TLS_CERT || '';
@@ -742,8 +774,11 @@ function handleUpgrade(req, socket) {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname !== '/ws') { socket.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
-    if (!isPrivateAddress(req.socket.remoteAddress) && !ALLOW_PUBLIC) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
-    if (TOKEN && !tokenMatches(url.searchParams.get('token') || req.headers['x-gps-token'] || '')) {
+    const wsIp = clientIp(req);
+    if (!access.publicAccess && !isPrivateAddress(wsIp)) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+    if (access.token && !authOk(req, url)) {
+      if (authBlocked(wsIp)) { socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
+      noteAuthFailure(wsIp);
       socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return;
     }
     const key = req.headers['sec-websocket-key'];
@@ -799,11 +834,45 @@ function isPrivateAddress(raw) {
   return false;
 }
 
+function isLoopback(raw) {
+  if (!raw) return false;
+  let ip = raw;
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  return ip === '::1' || ip === '127.0.0.1' || ip.startsWith('127.');
+}
+
 function tokenMatches(candidate) {
-  if (!TOKEN) return true;
+  if (!access.token) return true;
   const a = Buffer.from(String(candidate || ''));
-  const b = Buffer.from(TOKEN);
+  const b = Buffer.from(access.token);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// Jeton exige des qu'un jeton existe, sauf depuis le PC lui-meme (loopback, sans proxy)
+// pour ne pas s'enfermer dehors quand l'acces public est active depuis le navigateur du PC.
+function authOk(req, url) {
+  if (!access.token) return true;
+  if (tokenMatches(requestToken(req, url))) return true;
+  const proxied = Boolean(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers.forwarded);
+  return isLoopback(clientIp(req)) && !proxied;
+}
+
+// Limite les essais de jeton (40 echecs max par adresse sur 5 minutes).
+const authFailures = new Map();
+function authBlocked(ip) {
+  const e = authFailures.get(ip);
+  if (!e) return false;
+  if (Date.now() > e.until) { authFailures.delete(ip); return false; }
+  return e.count >= 40;
+}
+function noteAuthFailure(ip) {
+  const now = Date.now();
+  const e = authFailures.get(ip);
+  if (!e || now > e.until) authFailures.set(ip, { count: 1, until: now + 5 * 60 * 1000 });
+  else e.count += 1;
+  if (authFailures.size > 500) {
+    for (const [k, v] of authFailures) if (now > v.until) authFailures.delete(k);
+  }
 }
 
 function requestToken(req, url) {
@@ -885,6 +954,46 @@ function lanUrls() {
   return urls;
 }
 
+/* ===================== Acces depuis Internet (IP publique de la box) ===================== */
+
+let publicIpCache = { ip: null, at: 0 };
+
+// IP publique vue de l'exterieur (celle de la box). Cache 10 minutes.
+async function getPublicIp(force) {
+  if (!force && publicIpCache.ip && Date.now() - publicIpCache.at < 10 * 60 * 1000) return publicIpCache.ip;
+  for (const url of ['https://api.ipify.org?format=json', 'https://api64.ipify.org?format=json']) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const ip = String((data && data.ip) || '').trim();
+      if (ip.length >= 7 && /^[0-9a-fA-F:.]+$/.test(ip)) {
+        publicIpCache = { ip, at: Date.now() };
+        return ip;
+      }
+    } catch (_) { /* service suivant */ }
+  }
+  return publicIpCache.ip || null;
+}
+
+async function accessSummary(forceIp) {
+  const scheme = tlsEnabled ? 'https' : 'http';
+  const tokenQuery = access.token ? `?token=${encodeURIComponent(access.token)}` : '';
+  const publicIp = access.publicAccess ? await getPublicIp(forceIp) : null;
+  return {
+    publicAccess: access.publicAccess,
+    forcedByEnv: ENV_ALLOW_PUBLIC,
+    tokenRequired: Boolean(access.token),
+    tokenFromEnv: Boolean(ENV_TOKEN),
+    token: access.token || null,
+    publicIp,
+    publicPort: access.publicPort,
+    serverPort: PORT,
+    publicUrl: publicIp ? `${scheme}://${publicIp}:${access.publicPort}/${tokenQuery}` : null,
+    lanUrls: lanUrls().map((u) => `${u}/${tokenQuery}`),
+  };
+}
+
 function buildDiag() {
   const now = Date.now();
   return {
@@ -916,8 +1025,9 @@ function buildDiag() {
     },
     wsClients: wsClients.size,
     security: {
-      tokenRequired: Boolean(TOKEN),
-      lanOnly: !ALLOW_PUBLIC,
+      tokenRequired: Boolean(access.token),
+      lanOnly: !access.publicAccess,
+      publicAccess: access.publicAccess,
       tls: tlsEnabled,
       corsOrigins: ALLOWED_ORIGINS,
     },
@@ -1441,8 +1551,9 @@ async function handleRequest(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const ip = clientIp(req);
 
-  // 1) Restriction reseau : reseau prive uniquement (sauf ALLOW_PUBLIC=1).
-  if (!ALLOW_PUBLIC && !isPrivateAddress(ip)) {
+  // 1) Restriction reseau : reseau prive uniquement, sauf acces public active
+  //    (Parametres -> Acces depuis Internet, ou ALLOW_PUBLIC=1).
+  if (!access.publicAccess && !isPrivateAddress(ip)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...securityHeaders() });
     res.end('Acces autorise uniquement depuis le reseau local');
     return;
@@ -1475,8 +1586,13 @@ async function handleRequest(req, res) {
     }
   }
 
-  // 4) API : jeton obligatoire si ETS2_GPS_TOKEN est defini.
-  if (TOKEN && !tokenMatches(requestToken(req, url))) {
+  // 4) API : jeton obligatoire des qu'un jeton existe (obligatoire en acces public).
+  if (access.token && !authOk(req, url)) {
+    if (authBlocked(ip)) {
+      sendJson(req, res, 429, { error: 'too_many_attempts', message: 'Trop de tentatives. Reessayez dans quelques minutes.' });
+      return;
+    }
+    noteAuthFailure(ip);
     sendJson(req, res, 401, { error: 'token_required', message: "Jeton d'acces requis" });
     return;
   }
@@ -1496,6 +1612,38 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cities') {
     if (req.method !== 'GET' && req.method !== 'HEAD') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
     sendJson(req, res, 200, { version: MAP_VERSION, info: MAP_INFO, cities: CITY_LIST }, { 'Cache-Control': 'public, max-age=3600' });
+    return;
+  }
+
+  if (pathname === '/api/access') {
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      sendJson(req, res, 200, await accessSummary(url.searchParams.get('refresh') === '1'));
+      return;
+    }
+    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    try {
+      const body = await readBody(req);
+      if (typeof body.publicAccess === 'boolean') {
+        const next = body.publicAccess || ENV_ALLOW_PUBLIC;
+        if (next !== access.publicAccess) {
+          access.publicAccess = next;
+          if (next && !access.token) access.token = crypto.randomBytes(16).toString('hex');
+          log('info', `Acces depuis Internet (IP de la box) : ${next ? 'active' : 'desactive'}`);
+        }
+      }
+      if (body.publicPort !== undefined) {
+        const p = Number(body.publicPort);
+        if (!Number.isInteger(p) || p < 1 || p > 65535) {
+          sendJson(req, res, 400, { error: 'bad_port', message: 'Port invalide (1 a 65535)' });
+          return;
+        }
+        access.publicPort = p;
+      }
+      saveConfig();
+      sendJson(req, res, 200, await accessSummary(false));
+    } catch (err) {
+      sendJson(req, res, 500, { error: 'access_failed', message: err.message });
+    }
     return;
   }
 
@@ -1634,8 +1782,9 @@ server.listen(PORT, HOST, () => {
   const scheme = tlsEnabled ? 'https' : 'http';
   log('info', `ETS2 GPS ${APP_VERSION} demarre sur ${scheme}://${HOST}:${PORT}`);
   log('info', `Telemetrie : ${TELEMETRY_URL}`);
-  if (!ALLOW_PUBLIC) log('info', 'Acces limite au reseau local (loopback + adresses privees)');
-  if (TOKEN) log('info', "Jeton d'acces active (ETS2_GPS_TOKEN)");
+  if (access.publicAccess) log('info', 'Acces depuis Internet active (IP publique de la box, jeton obligatoire) : redirigez un port de la box vers le port ' + PORT);
+  else log('info', 'Acces limite au reseau local (loopback + adresses privees)');
+  if (access.token) log('info', "Jeton d'acces active");
   for (const url of lanUrls()) log('info', `Telephone / tablette : ${url}`);
   ensureRoads();
   pollTelemetry();

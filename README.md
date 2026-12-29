@@ -107,6 +107,16 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 > (réseau privé). Ajoutez une règle si nécessaire :
 > `netsh advfirewall firewall add rule name="ETS2 GPS COMPANION (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=localsubnet`
 
+### Depuis un autre réseau (4G/5G, autre Wi-Fi) : IP publique de la box
+
+1. Dans **Paramètres → Accès depuis Internet (IP de la box)**, cochez **Autoriser l'accès depuis Internet**. L'application génère un **jeton d'accès** (obligatoire en accès public) et affiche l'adresse à ouvrir, jeton compris : `http://IP-BOX:2000/?token=…`.
+2. Sur la box (interface d'administration, souvent `192.168.0.1` ou `192.168.1.1`), créez une **redirection de port** TCP : port externe `2000` (ou celui indiqué dans « Port externe ») → port `2000` de l'IP locale du PC (affichée dans Paramètres → Téléphone & réseau local). Selon la box : « NAT / PAT », « Redirection de ports », « Port forwarding ».
+3. Le Pare-feu Windows doit autoriser le port 2000 (l'installateur crée la règle « ETS2 GPS COMPANION SERVER (PORT 2000) »).
+4. Sur le téléphone en 4G/5G (Wi-Fi coupé), ouvrez l'adresse affichée : le jeton est mémorisé par le téléphone.
+5. Si le port externe n'est pas 2000, saisissez-le dans **Port externe** puis **OK**. Si l'IP publique change (redémarrage de la box), cliquez **Actualiser l'IP publique**.
+6. Si la box est en **CGNAT** (IP publique partagée par l'opérateur) ou si l'opérateur bloque les ports, la redirection ne fonctionne pas : utilisez un VPN (WireGuard, Tailscale).
+7. **Sécurité** : en accès public, le jeton est obligatoire pour l'API et le WebSocket (40 essais ratés maximum par adresse sur 5 minutes). Le trafic HTTP n'est pas chiffré : pour un usage régulier hors de chez soi, préférez HTTPS (`TLS_CERT`/`TLS_KEY` ou reverse proxy) ou un VPN. Désactivez l'accès public quand vous ne l'utilisez pas.
+
 ## 5. Ce que voit l'écran GPS
 
 | Zone | Contenu (100 % télémétrie réelle) |
@@ -131,7 +141,7 @@ viennent directement du jeu.
 
 - **Paramètres** (`/settings.html`) : état jeu/plugin/serveur de télémétrie, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
 - **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA, le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
-- **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; port 31377 limité au sous-réseau local par le pare-feu.
+- **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; port 31377 limité au sous-réseau local par le pare-feu. L'accès depuis Internet (IP publique de la box) s'active dans Paramètres → Accès depuis Internet : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton.
 - **Jeton d'accès** : définir `ETS2_GPS_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
 - **HTTPS local** : fournir `TLS_CERT` et `TLS_KEY` (fichiers PEM) pour servir directement en HTTPS.
 - **Accès distant (Internet)** : ne jamais exposer les ports 2000/31377 directement. Placer un reverse proxy HTTPS (Caddy, nginx) devant le serveur compagnon, avec un jeton `ETS2_GPS_TOKEN`, idéalement un VPN (Tailscale/WireGuard). Exemple Caddy :
@@ -149,8 +159,8 @@ viennent directement du jeu.
 | `PORT` | `2000` | Port du serveur compagnon. |
 | `HOST` | `0.0.0.0` | Interface d'écoute (mettre `127.0.0.1` derrière un reverse proxy). |
 | `TELEMETRY_URL` | `http://127.0.0.1:31377/api/ets2/telemetry` | Source de télémétrie TruckSim GPS. |
-| `ETS2_GPS_TOKEN` | vide | Jeton d'accès (API + WebSocket). |
-| `ALLOW_PUBLIC` | `0` | `1` = accepte les adresses publiques (uniquement derrière un proxy protégé). |
+| `ETS2_GPS_TOKEN` | vide | Jeton d'accès imposé (API + WebSocket). Sinon il est généré automatiquement quand l'accès public est activé (`.cache/config.json`). |
+| `ALLOW_PUBLIC` | `0` | `1` = active l'accès depuis Internet au démarrage (équivaut à la case « Autoriser l'accès depuis Internet » dans Paramètres). |
 | `ETS2_GPS_ORIGINS` | vide | Origines CORS autorisées, séparées par des virgules. |
 | `TLS_CERT`, `TLS_KEY` | vide | Certificat/clé PEM pour servir en HTTPS. |
 | `TELEM_SERVER_EXE` | `C:\Program Files\TruckSim GPS Telemetry Server\TruckSimGPS_Server.exe` | Chemin du serveur de télémétrie à relancer. |
@@ -172,6 +182,8 @@ viennent directement du jeu.
 | GET | `/api/route` | Tracé bleu : points `[x, z]` de l'itinéraire calculé (camion → destination), version, état du réseau routier. |
 | GET | `/api/trail` | Tracé jaune : segments `[x, z]` du chemin déjà parcouru (positions réelles enregistrées). |
 | POST | `/api/trail/clear` | Efface le tracé jaune enregistré. |
+| GET | `/api/access` | État de l'accès depuis Internet : activé, jeton, IP publique de la box, port externe, adresses prêtes à ouvrir (avec jeton). |
+| POST | `/api/access` | Active/désactive l'accès depuis Internet (`{"publicAccess":true}`) ou change le port externe (`{"publicPort":2000}`). |
 | GET | `/tiles/{z}/{x}/{y}.png` | Tuiles de la carte ETS2 (cache `.cache/tiles`). |
 | POST | `/api/ping` | Test de communication (renvoie l'IP vue par le serveur). |
 | POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin, configure et lance le serveur de télémétrie ; renvoie la liste des étapes. |
@@ -215,6 +227,7 @@ docs/AUDIT.md, docs/ARCHITECTURE.md        Audit technique et architecture
 .cache/tiles/              Cache des tuiles (généré)
 .cache/roads/              Réseau routier ETS2 téléchargé une fois (généré)
 .cache/trail.json          Tracé jaune enregistré : chemin déjà parcouru (généré)
+.cache/config.json         Réglages serveur : accès depuis Internet, jeton, port externe (généré)
 dist/                      Fichiers produits par npm run build (généré)
 ```
 

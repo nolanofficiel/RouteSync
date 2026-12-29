@@ -140,3 +140,6 @@ body[data-status="stale"] .set-top .status-chip .dot { background: var(--red); }
 .logs .l-info { color: #b9c4cf; }
 
 .set-input { margin: 0; flex: 1; min-width: 180px; }
+
+/* Port externe (acces depuis Internet) */
+.pub-port-input { width: 92px; padding: 5px 8px; margin-right: 6px; }

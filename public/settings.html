@@ -81,6 +81,26 @@
       </div>
     </section>
 
+    <!-- Acces depuis Internet (IP de la box) -->
+    <section class="card set-card" aria-labelledby="h-public">
+      <div class="card-head"><span id="h-public" class="card-kicker">ACCÈS DEPUIS INTERNET (IP DE LA BOX)</span></div>
+      <p class="set-note">Pour utiliser le GPS sur un téléphone en 4G/5G ou sur un autre Wi-Fi : activez l'accès ci-dessous, puis créez une <b>redirection de port</b> sur votre box (TCP, port externe → port 2000 de ce PC). Un jeton d'accès est alors obligatoire ; l'adresse affichée le contient déjà. Si l'IP publique change (redémarrage de la box), cliquez « Actualiser l'IP publique ».</p>
+      <label class="set-toggle"><input type="checkbox" id="pref-public"><span><b>Autoriser l'accès depuis Internet</b><em>Le serveur accepte les connexions venant de l'IP publique de la box (redirection de port), avec jeton obligatoire.</em></span></label>
+      <div id="public-box" hidden>
+        <div class="kv-grid">
+          <div class="kv"><span class="k">IP publique de la box</span><span class="v" id="pub-ip">—</span></div>
+          <div class="kv"><span class="k">Port externe (redirigé vers le port 2000 du PC)</span><span class="v"><input id="pub-port" class="input pub-port-input" type="number" min="1" max="65535" inputmode="numeric" aria-label="Port externe"> <button id="btn-public-port" class="btn btn-small btn-ghost" type="button">OK</button></span></div>
+        </div>
+        <p class="set-note">Adresse à ouvrir sur le téléphone (elle contient le jeton d'accès) :</p>
+        <div id="public-urls" class="url-list"></div>
+        <div class="set-row">
+          <button id="btn-public-refresh" class="btn btn-small btn-ghost" type="button">Actualiser l'IP publique</button>
+          <span id="public-msg" class="set-dim"></span>
+        </div>
+        <p class="set-note">Test : coupez le Wi-Fi du téléphone (4G/5G) et ouvrez l'adresse. Ne partagez pas cette adresse : le jeton donne accès au GPS et aux commandes du serveur. Si la box est en CGNAT (IP publique partagée par l'opérateur), la redirection ne fonctionnera pas : utilisez un VPN.</p>
+      </div>
+    </section>
+
     <!-- Affichage -->
     <section class="card set-card" aria-labelledby="h-display">
       <div class="card-head"><span id="h-display" class="card-kicker">AFFICHAGE (CET APPAREIL)</span></div>
