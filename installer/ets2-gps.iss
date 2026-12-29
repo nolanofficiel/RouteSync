@@ -1,12 +1,14 @@
-; ETS2 GPS - script d'installation Inno Setup (https://jrsoftware.org/)
+; RouteSync - script d'installation Inno Setup (https://jrsoftware.org/)
 ; Compile par tools/build-release.ps1 :
 ;   ISCC.exe /DMyAppVersion=1.0.0 installer\ets2-gps.iss
-; Produit dist\ETS2-GPS-Setup-<version>.exe (installation par utilisateur, sans droits admin).
+; Produit dist\RouteSync-Setup-<version>.exe (installation par utilisateur, sans droits admin).
+; Note : AppId, dossier d'installation et nom du fichier de demarrage automatique restent
+; inchanges (identifiants internes) pour que les mises a jour des anciennes versions marchent.
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
-#define MyAppName "ETS2 GPS"
+#define MyAppName "RouteSync"
 #define MyAppPublisher "nolan"
 #define MyAppURL "https://github.com/nolanofficiel/gps_eurotruck"
 #define MyAppLauncher "launch.vbs"
@@ -29,7 +31,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=ETS2-GPS-Setup-{#MyAppVersion}
+OutputBaseFilename=RouteSync-Setup-{#MyAppVersion}
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
@@ -44,7 +46,7 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 Name: "desktopicon"; Description: "Creer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"; Flags: checkedonce
 Name: "telemetry"; Description: "Installer le serveur de telemetrie sur le PC (copie dans Program Files, demande l'accord administrateur)"; GroupDescription: "Composants (fichiers inclus dans l'installateur) :"; Flags: checkedonce
 Name: "firewall"; Description: "Autoriser l'acces depuis le telephone (regle du Pare-feu Windows, demande l'accord administrateur)"; GroupDescription: "Composants (fichiers inclus dans l'installateur) :"; Flags: checkedonce
-Name: "startafterinstall"; Description: "Demarrer ETS2 GPS, installer le plugin dans le jeu et ouvrir le navigateur"; GroupDescription: "Fin de l'installation :"; Flags: checkedonce
+Name: "startafterinstall"; Description: "Demarrer RouteSync, installer le plugin dans le jeu et ouvrir le navigateur"; GroupDescription: "Fin de l'installation :"; Flags: checkedonce
 
 [Files]
 Source: "..\.cache\release\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -52,12 +54,12 @@ Source: "..\.cache\release\runtime\node.exe"; DestDir: "{app}\runtime"; Flags: i
 Source: "launch.vbs"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; Comment: "Lancer ETS2 GPS (serveur + navigateur)"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; Comment: "Lancer RouteSync (serveur + navigateur)"
 Name: "{group}\Desinstaller {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\tools\restart-server.ps1"" -AppDir ""{app}"" -RunSetup -OpenBrowser"; Flags: runhidden waituntilterminated; Tasks: startafterinstall; StatusMsg: "Demarrage d'ETS2 GPS..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\tools\restart-server.ps1"" -AppDir ""{app}"" -RunSetup -OpenBrowser"; Flags: runhidden waituntilterminated; Tasks: startafterinstall; StatusMsg: "Demarrage de RouteSync..."
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\.cache"

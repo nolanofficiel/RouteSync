@@ -1,4 +1,6 @@
-# ETS2 GPS — GPS compagnon web pour Euro Truck Simulator 2
+# RouteSync — GPS compagnon web pour Euro Truck Simulator 2
+
+> RouteSync est le nouveau nom de l'application (anciennement « ETS2 GPS »). Les identifiants internes (dossier d'installation, `ETS2_GPS_*`, `ets2-gps-app.zip`, règle de pare-feu) gardent l'ancien nom pour ne rien casser.
 
 Application web de navigation qui remplace le GPS du jeu : elle affiche sur un téléphone, une tablette
 ou un PC la **carte réelle d'Euro Truck Simulator 2**, la position du camion, l'itinéraire et la livraison
@@ -42,12 +44,12 @@ Le serveur de télémétrie officiel (maintenu, décembre 2026) est réutilisé 
 
 ### 3.0 Installateur Windows (recommandé)
 
-Téléchargez `ETS2-GPS-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/gps_eurotruck/releases`) et lancez-le.
+Téléchargez `RouteSync-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/gps_eurotruck/releases`) et lancez-le.
 
 - Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\ETS2 GPS` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), serveur de télémétrie TruckSim GPS complet (`tools\trucksim\server\`). Aucun téléchargement pendant l'installation.
-- Raccourci **ETS2 GPS** dans le menu Démarrer (et sur le Bureau si coché) : lance le serveur compagnon si besoin puis ouvre `http://localhost:2000`.
+- Raccourci **RouteSync** dans le menu Démarrer (et sur le Bureau si coché) : lance le serveur compagnon si besoin puis ouvre `http://localhost:2000`.
 - Tâches facultatives (cochées par défaut) : « Installer le serveur de télémétrie sur le PC » (copie nos fichiers dans `C:\Program Files\TruckSim GPS Telemetry Server`, demande l'accord administrateur) et « Pare-feu Windows » (règle entrante TCP 2000 pour le téléphone).
-- « Démarrer ETS2 GPS, installer le plugin dans le jeu et ouvrir le navigateur » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, serveur de télémétrie) puis ouvre `http://localhost:2000`.
+- « Démarrer RouteSync, installer le plugin dans le jeu et ouvrir le navigateur » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, serveur de télémétrie) puis ouvre `http://localhost:2000`.
 - Les mises à jour suivantes s'installent seules (voir section 10).
 
 > **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier, configure le serveur de télémétrie et le lance (une fenêtre Windows peut demander l'autorisation). Les étapes ci-dessous restent utiles pour une installation manuelle.
@@ -222,7 +224,7 @@ tools/stop-server.ps1      Arrête le serveur (utilisé par la désinstallation)
 tools/build-release.ps1    Construit dist/ : archive applicative + installateur Inno Setup
 tools/publish-release.js   Publie la version sur GitHub (git push + release + fichiers)
 installer/ets2-gps.iss     Script Inno Setup de l'installateur Windows
-installer/launch.vbs       Raccourci « ETS2 GPS » : démarre le serveur puis ouvre le navigateur
+installer/launch.vbs       Raccourci « RouteSync » : démarre le serveur puis ouvre le navigateur
 docs/AUDIT.md, docs/ARCHITECTURE.md        Audit technique et architecture
 .cache/tiles/              Cache des tuiles (généré)
 .cache/roads/              Réseau routier ETS2 téléchargé une fois (généré)
@@ -252,7 +254,7 @@ set GITHUB_TOKEN=ghp_...              # jeton GitHub avec droit d'écriture sur 
 npm run release                       # push + tag v1.0.1 + release GitHub + fichiers joints
 ```
 
-`tools/publish-release.js` envoie : `ets2-gps-app.zip` (archive applicative, utilisée par la mise à jour automatique), `ets2-gps-app.zip.sha256` et `ETS2-GPS-Setup-<version>.exe` (installateur).
+`tools/publish-release.js` envoie : `ets2-gps-app.zip` (archive applicative, utilisée par la mise à jour automatique), `ets2-gps-app.zip.sha256` et `RouteSync-Setup-<version>.exe` (installateur).
 
 **Installer Inno Setup** (nécessaire pour `npm run build`) : https://jrsoftware.org/isdl.php — `tools/build-release.ps1` cherche `ISCC.exe` dans `%LOCALAPPDATA%\Programs\Inno Setup 6` et `C:\Program Files (x86)\Inno Setup 6`.
 

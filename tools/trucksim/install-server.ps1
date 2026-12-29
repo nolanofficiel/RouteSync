@@ -1,5 +1,5 @@
 # Installe et configure le serveur de telemetrie TruckSim GPS a partir des fichiers
-# fournis avec ETS2 GPS (dossier tools\trucksim\server). Aucun telechargement.
+# fournis avec RouteSync (dossier tools\trucksim\server). Aucun telechargement.
 # Lance en administrateur par l'application (bouton Installation automatique) ou
 # par l'installateur Windows ; peut aussi etre execute a la main en administrateur :
 #   powershell -ExecutionPolicy Bypass -File install-server.ps1
@@ -53,7 +53,7 @@ if ($acl -notmatch '31377') {
 netsh advfirewall firewall delete rule name="TRUCKSIM GPS TELEMETRY SERVER (PORT 31377)" >$null 2>&1
 netsh advfirewall firewall add rule name="TRUCKSIM GPS TELEMETRY SERVER (PORT 31377)" dir=in action=allow protocol=TCP localport=31377 remoteip=localsubnet | Out-Null
 netsh advfirewall firewall delete rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" >$null 2>&1
-netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=localsubnet | Out-Null
+netsh advfirewall firewall add rule name="ETS2 GPS COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any profile=any | Out-Null
 
 # 6) Le serveur journalise dans son dossier d'installation : donner l'ecriture aux utilisateurs.
 icacls $logs /grant "*S-1-5-32-545:(OI)(CI)M" /Q | Out-Null

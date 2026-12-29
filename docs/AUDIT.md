@@ -1,4 +1,4 @@
-# Audit technique — GPS compagnon ETS2
+# Audit technique — RouteSync (GPS compagnon ETS2)
 
 Date de l'audit : 29 décembre 2026. Version d'ETS2 testée sur le poste : **1.62.4.2** (Steam, win_x64).
 

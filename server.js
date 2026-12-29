@@ -1780,7 +1780,7 @@ server.on('error', (err) => {
 
 server.listen(PORT, HOST, () => {
   const scheme = tlsEnabled ? 'https' : 'http';
-  log('info', `ETS2 GPS ${APP_VERSION} demarre sur ${scheme}://${HOST}:${PORT}`);
+  log('info', `RouteSync ${APP_VERSION} demarre sur ${scheme}://${HOST}:${PORT}`);
   log('info', `Telemetrie : ${TELEMETRY_URL}`);
   if (access.publicAccess) log('info', 'Acces depuis Internet active (IP publique de la box, jeton obligatoire) : redirigez un port de la box vers le port ' + PORT);
   else log('info', 'Acces limite au reseau local (loopback + adresses privees)');

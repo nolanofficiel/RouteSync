@@ -910,11 +910,11 @@
   /* ===================== Demarrage ===================== */
 
   async function boot() {
-    // Version du serveur affichee dans l'ecran de connexion (ex. ETS2 GPS v1.0.1).
+    // Version du serveur affichee dans l'ecran de connexion (ex. RouteSync v1.4.0).
     fetch('/api/ping', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
-        if (info && info.serverVersion && $('app-version')) $('app-version').textContent = `· ETS2 GPS v${info.serverVersion}`;
+        if (info && info.serverVersion && $('app-version')) $('app-version').textContent = `· RouteSync v${info.serverVersion}`;
       })
       .catch(() => { /* version masquee */ });
     applyPrefs();

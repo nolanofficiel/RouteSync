@@ -1,4 +1,4 @@
-' ETS2 GPS — demarre le serveur compagnon sans fenetre (double-clic).
+' RouteSync — demarre le serveur compagnon sans fenetre (double-clic).
 ' Equivalent de "npm start" / "node server.js" dans le dossier du projet.
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")

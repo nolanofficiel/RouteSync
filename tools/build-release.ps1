@@ -1,16 +1,16 @@
 param(
   [switch]$SkipInstaller
 )
-# ETS2 GPS - construit les fichiers d'une version :
-#   dist\ets2-gps-app.zip (+ .sha256)  -> archive applicative telechargee par la mise a jour automatique
-#   dist\ETS2-GPS-Setup-<version>.exe  -> installateur Windows (Inno Setup) avec Node.js inclus
+# RouteSync - construit les fichiers d'une version :
+#   dist\ets2-gps-app.zip (+ .sha256)  -> archive applicative telechargee par la mise a jour automatique (nom fixe obligatoire)
+#   dist\RouteSync-Setup-<version>.exe -> installateur Windows (Inno Setup) avec Node.js inclus
 # Usage : npm run build   (ou powershell -File tools\build-release.ps1)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $pkg = Get-Content (Join-Path $root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $ver = $pkg.version
 if (-not $ver) { throw 'Version introuvable dans package.json' }
-Write-Host "ETS2 GPS - construction de la version $ver"
+Write-Host "RouteSync - construction de la version $ver"
 
 $dist = Join-Path $root 'dist'
 $relDir = Join-Path $root '.cache\release'
@@ -89,7 +89,7 @@ $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup introuvable (ISCC.exe). Installez-le depuis https://jrsoftware.org/isdl.php' }
 & $iscc "/DMyAppVersion=$ver" (Join-Path $root 'installer\ets2-gps.iss') | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Echec de la compilation Inno Setup (code $LASTEXITCODE)" }
-$setup = Join-Path $dist "ETS2-GPS-Setup-$ver.exe"
+$setup = Join-Path $dist "RouteSync-Setup-$ver.exe"
 if (-not (Test-Path $setup)) { throw 'Installateur non trouve apres compilation' }
 $setupInfo = Get-Item $setup
 Write-Host ("Installateur : {0} ({1:N1} Mo)" -f $setupInfo.Name, ($setupInfo.Length / 1MB))

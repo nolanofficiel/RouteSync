@@ -1,4 +1,4 @@
-# Architecture — ETS2 GPS
+# Architecture — RouteSync (ex-ETS2 GPS)
 
 ## 1. Vue d'ensemble
 

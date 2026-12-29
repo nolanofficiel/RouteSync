@@ -1,5 +1,5 @@
-' ETS2 GPS - lance le serveur compagnon (si besoin) puis ouvre l'interface dans le navigateur.
-' Raccourci "ETS2 GPS" du menu Demarrer / Bureau.
+' RouteSync - lance le serveur compagnon (si besoin) puis ouvre l'interface dans le navigateur.
+' Raccourci "RouteSync" du menu Demarrer / Bureau.
 Option Explicit
 Dim fso, sh, appDir, nodeExe, running, http, port
 Set fso = CreateObject("Scripting.FileSystemObject")

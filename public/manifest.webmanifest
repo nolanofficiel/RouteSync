@@ -1,7 +1,7 @@
 {
-  "name": "ETS2 GPS — Copilote poids lourd",
-  "short_name": "ETS2 GPS",
-  "description": "GPS compagnon pour Euro Truck Simulator 2 : carte ETS2, position, livraison et camion en temps réel.",
+  "name": "RouteSync — Copilote poids lourd",
+  "short_name": "RouteSync",
+  "description": "RouteSync : GPS compagnon pour Euro Truck Simulator 2 : carte ETS2, position, itinéraire, livraison et camion en temps réel.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

@@ -14,7 +14,7 @@ Ce dossier contient **tous** les composants tiers nécessaires à la télémétr
 Rien à télécharger : tout est déjà dans l'application.
 
 - **Bouton « Installation automatique »** (écran « JEU DÉCONNECTÉ » ou Paramètres) : trouve ETS2, copie les deux DLL dans `<ETS2>\bin\win_x64\plugins\` et `win_x86\plugins\`, installe le serveur de télémétrie dans `C:\Program Files\TruckSim GPS Telemetry Server` (demande l'accord administrateur), enregistre le chemin du jeu, ajoute la réserve d'URL `http://+:31377/`, les règles pare-feu (31377 et 2000) et le démarrage Windows, puis lance le serveur.
-- **Installateur Windows** (`ETS2-GPS-Setup-<version>.exe`) : la tâche « Installer le serveur de télémétrie sur le PC » exécute `install-server.ps1` avec les fichiers inclus, puis « Démarrer ETS2 GPS… » lance le serveur compagnon et l'installation automatique complète.
+- **Installateur Windows** (`RouteSync-Setup-<version>.exe`) : la tâche « Installer le serveur de télémétrie sur le PC » exécute `install-server.ps1` avec les fichiers inclus, puis « Démarrer RouteSync… » lance le serveur compagnon et l'installation automatique complète.
 
 ## Manuel (si besoin)
 

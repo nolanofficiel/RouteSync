@@ -63,7 +63,7 @@ async function api(method, url, body, headers = {}) {
 
 async function main() {
   if (!token) throw new Error('Jeton GitHub manquant : definissez GITHUB_TOKEN (droit d\'ecriture sur le depot) avant de publier.');
-  console.log(`Publication ETS2 GPS v${version} vers ${repo}`);
+  console.log(`Publication RouteSync v${version} vers ${repo}`);
 
   if (!process.argv.includes('--skip-build')) {
     console.log('Construction des fichiers de la version...');
@@ -74,7 +74,7 @@ async function main() {
   const assets = [
     path.join(ROOT, 'dist', 'ets2-gps-app.zip'),
     path.join(ROOT, 'dist', 'ets2-gps-app.zip.sha256'),
-    path.join(ROOT, 'dist', `ETS2-GPS-Setup-${version}.exe`),
+    path.join(ROOT, 'dist', `RouteSync-Setup-${version}.exe`),
   ];
   for (const file of assets) {
     if (!fs.existsSync(file)) throw new Error(`Fichier manquant : ${file}`);
@@ -87,7 +87,7 @@ async function main() {
   try {
     git(['rev-parse', '-q', `refs/tags/${tag}`]);
   } catch (_) {
-    git(['tag', '-a', tag, '-m', `ETS2 GPS v${version}`]);
+    git(['tag', '-a', tag, '-m', `RouteSync v${version}`]);
   }
   git(['push', '-u', 'origin', branch]);
   git(['push', 'origin', tag]);
@@ -101,7 +101,7 @@ async function main() {
     const notesIdx = process.argv.indexOf('--notes');
     const notes = notesIdx >= 0 && process.argv[notesIdx + 1]
       ? process.argv[notesIdx + 1]
-      : `Version v${version} d'ETS2 GPS.\n\n- Mise a jour automatique : les applications plus anciennes telechargent cette version et redemarrent seules.\n- Installation : ETS2-GPS-Setup-${version}.exe`;
+      : `Version v${version} de RouteSync.\n\n- Mise a jour automatique : les applications plus anciennes telechargent cette version et redemarrent seules.\n- Installation : RouteSync-Setup-${version}.exe`;
     release = await api('POST', `https://api.github.com/repos/${repo}/releases`, JSON.stringify({
       tag_name: tag,
       name: `v${version}`,
