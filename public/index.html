@@ -48,7 +48,7 @@
         <button id="btn-fullscreen" class="hbtn" type="button" title="Plein écran" aria-label="Plein écran">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <a class="hbtn" href="/settings.html" title="Paramètres" aria-label="Paramètres">
+        <a id="link-settings-top" class="hbtn" href="/settings.html" title="Paramètres" aria-label="Paramètres">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 3.5c0-.5 0-1-.1-1.5l2-1.5-2-3.4-2.3.9c-.8-.6-1.6-1.1-2.6-1.4L15 3h-4l-.4 2.4c-1 .3-1.8.8-2.6 1.4l-2.3-.9-2 3.4 2 1.5a9 9 0 0 0 0 3L3.7 15.3l2 3.4 2.3-.9c.8.6 1.6 1.1 2.6 1.4L11 21h4l.4-2.4c1-.3 1.8-.8 2.6-1.4l2.3.9 2-3.4-2-1.5c.1-.5.1-1 .1-1.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
         </a>
       </nav>
@@ -102,6 +102,9 @@
       <button id="recenter" class="tool tool-recenter" type="button" aria-label="Recentrer sur le camion" title="Recentrer sur le camion">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
+      <a id="btn-settings-mobile" class="tool tool-settings" href="/settings.html" title="Paramètres" aria-label="Paramètres">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 3.5c0-.5 0-1-.1-1.5l2-1.5-2-3.4-2.3.9c-.8-.6-1.6-1.1-2.6-1.4L15 3h-4l-.4 2.4c-1 .3-1.8.8-2.6 1.4l-2.3-.9-2 3.4 2 1.5a9 9 0 0 0 0 3L3.7 15.3l2 3.4 2.3-.9c.8.6 1.6 1.1 2.6 1.4L11 21h4l.4-2.4c1-.3 1.8-.8 2.6-1.4l2.3.9 2-3.4-2-1.5c.1-.5.1-1 .1-1.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </a>
     </div>
 
     <!-- Bandeau pause -->
@@ -115,7 +118,7 @@
     <div id="awake-help" class="awake-help" hidden role="alertdialog" aria-label="Empêcher la mise en veille">
       <strong>EMPÊCHER LA MISE EN VEILLE</strong>
       <p id="awake-help-text">Cette page ne peut pas garder l'écran allumé automatiquement sur ce téléphone.</p>
-      <p>Réglage : <b>Paramètres du téléphone → Écran → Mise en veille → Jamais</b> (ou la durée la plus longue). Gardez cette page ouverte et, si possible, branchez le téléphone sur secteur.</p>
+      <p id="awake-help-steps">Réglage : <b>Paramètres du téléphone → Écran → Mise en veille → Jamais</b> (ou la durée la plus longue). Gardez cette page ouverte et, si possible, branchez le téléphone sur secteur.</p>
       <button id="awake-help-close" class="btn btn-small" type="button">J'ai compris</button>
     </div>
     <video id="awake-video" class="awake-video" muted loop playsinline webkit-playsinline preload="auto" aria-hidden="true" tabindex="-1">
@@ -282,6 +285,6 @@
   </div>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
-  <script src="/app.js?v=1.19.0"></script>
+  <script src="/app.js?v=1.19.1"></script>
 </body>
 </html>

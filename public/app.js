@@ -17,6 +17,12 @@
       return window.matchMedia('(orientation: portrait) and (max-width: 700px)').matches;
     } catch (_) { return false; }
   })();
+  const IS_IOS = (() => {
+    try {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    } catch (_) { return false; }
+  })();
 
   const PREFS_KEY = 'routesync:prefs';
   const TOKEN_KEY = 'routesync:token';
@@ -675,6 +681,20 @@
   }
 
   let guidanceSig = '';
+  // Sur telephone en portrait : place la pastille d'etat juste sous le bandeau de
+  // navigation, dont la hauteur change avec la ligne « Puis ».
+  function syncPhoneTopLayout() {
+    const style = document.documentElement.style;
+    const g = $('guidance');
+    let portrait = false;
+    try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (_) { /* rien */ }
+    if (!g || g.hidden || !portrait) {
+      style.removeProperty('--phone-status-top');
+      return;
+    }
+    const rect = g.getBoundingClientRect();
+    if (rect.height > 0) style.setProperty('--phone-status-top', `${Math.round(rect.bottom + 8)}px`);
+  }
   function updateGuidance(nextState) {
     const s = nextState || state;
     const data = computeGuidanceData(s);
@@ -697,6 +717,7 @@
       if (g) g.hidden = true;
       document.body.classList.remove('has-guidance');
       guidanceSig = '';
+      syncPhoneTopLayout();
       return;
     }
     g.hidden = false;
@@ -716,6 +737,7 @@
       $('gd-next-arrow').innerHTML = guidanceArrow(nextType);
       $('gd-next-text').textContent = GUIDANCE_SHORT[nextType] || '';
     }
+    syncPhoneTopLayout();
   }
 
   /* ===================== Rendu de l'etat ===================== */
@@ -1484,6 +1506,7 @@
   //    regler la mise en veille du telephone.
   let wakeLock = null;
   let awakeMode = 'off'; // 'off' | 'wakelock' | 'video' | 'none'
+  let awakeBusy = false;
 
   function isPortrait() {
     try { return window.matchMedia('(orientation: portrait)').matches; } catch (_) { return false; }
@@ -1513,6 +1536,12 @@
     }
   }
 
+  function stopAwakeVideo() {
+    const v = $('awake-video');
+    if (!v) return;
+    try { if (!v.paused) v.pause(); } catch (_) { /* rien */ }
+  }
+
   async function startAwakeVideo() {
     const v = $('awake-video');
     if (!v) return false;
@@ -1520,6 +1549,9 @@
       v.muted = true;
       v.loop = true;
       v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('webkit-playsinline', '');
+      // Appel synchrone : sur iOS, la lecture doit demarrer pendant le geste utilisateur.
       const p = v.play();
       if (p && typeof p.then === 'function') await p;
       return !v.paused;
@@ -1528,40 +1560,60 @@
     }
   }
 
+  async function requestAwakeLock() {
+    if (!('wakeLock' in navigator) || !window.isSecureContext) return false;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      wakeLock = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) wakeLock = null;
+        if (awakeMode === 'wakelock') {
+          awakeMode = 'off';
+          updateAwakeUi();
+          setTimeout(() => { if (document.visibilityState === 'visible') enableKeepAwake(false); }, 1500);
+        }
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function enableKeepAwake(fromGesture) {
     if (!prefs.keepAwake || document.visibilityState !== 'visible') return;
     if (awakeMode === 'wakelock' || awakeMode === 'video') return;
-    // 1) Wake Lock natif (contexte securise : HTTPS ou localhost).
-    if ('wakeLock' in navigator && window.isSecureContext) {
-      try {
-        wakeLock = await navigator.wakeLock.request('screen');
+    if (awakeBusy) return;
+    awakeBusy = true;
+    try {
+      // Video et Wake Lock lances en parallele. La lecture video demarre tout de suite,
+      // sans await : sur iPhone, Safari la bloque si elle n'est pas lancee dans le geste.
+      // Si le Wake Lock natif reussit, la video est arretee ; sinon la video prend le relais.
+      const videoPromise = startAwakeVideo();
+      const lockPromise = requestAwakeLock();
+      const [videoOk, lockOk] = await Promise.all([videoPromise, lockPromise]);
+      if (awakeMode === 'wakelock' || awakeMode === 'video') return;
+      if (lockOk && wakeLock) {
         awakeMode = 'wakelock';
+        stopAwakeVideo();
         updateAwakeUi();
-        wakeLock.addEventListener('release', () => {
-          wakeLock = null;
-          if (awakeMode === 'wakelock') {
-            awakeMode = 'off';
-            updateAwakeUi();
-            setTimeout(() => { if (document.visibilityState === 'visible') enableKeepAwake(false); }, 1500);
-          }
-        });
         return;
-      } catch (_) { /* refuse : on tente la video */ }
-    }
-    // 2) Repli : video silencieuse en boucle (acces HTTP par adresse IP, Android, iOS).
-    if (await startAwakeVideo()) {
-      awakeMode = 'video';
-      updateAwakeUi();
-      return;
-    }
-    // 3) Echec : message de reglage (surtout apres un geste de l'utilisateur).
-    if (fromGesture) {
-      awakeMode = 'none';
-      updateAwakeUi();
-      const help = $('awake-help');
-      if (help) help.hidden = false;
-    } else {
-      updateAwakeUi();
+      }
+      if (videoOk) {
+        awakeMode = 'video';
+        updateAwakeUi();
+        return;
+      }
+      // Echec : message de reglage (surtout apres un geste de l'utilisateur).
+      if (fromGesture) {
+        awakeMode = 'none';
+        updateAwakeUi();
+        const help = $('awake-help');
+        if (help) help.hidden = false;
+      } else {
+        updateAwakeUi();
+      }
+    } finally {
+      awakeBusy = false;
     }
   }
 
@@ -1569,18 +1621,36 @@
     updateAwakeUi();
     if (!IS_PHONE || !prefs.keepAwake) return;
     enableKeepAwake(false);
-    for (const evt of ['pointerdown', 'keydown', 'touchstart']) {
+    // Sur iOS la video exige un geste : on reessaie a chaque interaction tant que
+    // l'ecran n'est pas maintenu allume.
+    for (const evt of ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown']) {
       window.addEventListener(evt, () => {
         if (prefs.keepAwake && awakeMode !== 'wakelock' && awakeMode !== 'video') enableKeepAwake(true);
-      }, { once: true, passive: true });
+      }, { passive: true });
     }
+  }
+
+  const awakeVideoEl = $('awake-video');
+  if (awakeVideoEl) {
+    awakeVideoEl.addEventListener('pause', () => {
+      if (awakeMode === 'video' && document.visibilityState === 'visible') {
+        awakeMode = 'off';
+        updateAwakeUi();
+      }
+    });
   }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (awakeMode === 'video') {
-      startAwakeVideo();
+      startAwakeVideo().then((ok) => {
+        if (!ok && document.visibilityState === 'visible' && awakeMode === 'video') {
+          awakeMode = 'off';
+          updateAwakeUi();
+        }
+      });
     } else if (awakeMode === 'off' || awakeMode === 'none') {
+      awakeMode = 'off';
       enableKeepAwake(false);
     }
   });
@@ -1600,11 +1670,21 @@
   const awakeHelpCloseEl = $('awake-help-close');
   if (awakeHelpCloseEl) awakeHelpCloseEl.addEventListener('click', () => { $('awake-help').hidden = true; });
 
-  // Texte d'aide adapte : sans HTTPS (adresse IP), le Wake Lock natif n'existe pas.
+  // Texte d'aide adapte au telephone (reglages iPhone differents, HTTPS, mode economie d'energie).
   (function updateAwakeHelpText() {
     const el = $('awake-help-text');
+    const steps = $('awake-help-steps');
+    if (steps) {
+      if (IS_IOS) {
+        steps.innerHTML = "Réglage iPhone : <b>Réglages → Affichage et luminosité → Verrouillage automatique → Jamais</b>. Désactivez aussi le <b>mode Économie d'énergie</b>. Gardez cette page ouverte et, si possible, branchez le téléphone sur secteur.";
+      } else {
+        steps.innerHTML = "Réglage : <b>Paramètres du téléphone → Écran → Mise en veille → Jamais</b> (ou la durée la plus longue). Gardez cette page ouverte et, si possible, branchez le téléphone sur secteur.";
+      }
+    }
     if (!el) return;
-    if ('wakeLock' in navigator && window.isSecureContext) {
+    if (IS_IOS) {
+      el.textContent = "Le maintien allumé n'a pas pu démarrer sur cet iPhone. Touchez « RÉGLER LA MISE EN VEILLE » pour réessayer après avoir désactivé le mode Économie d'énergie.";
+    } else if ('wakeLock' in navigator && window.isSecureContext) {
       el.textContent = "Le maintien allumé a été refusé par le navigateur. Touchez « EMPÊCHER LA MISE EN VEILLE » pour réessayer.";
     } else {
       el.textContent = "Cette page ne peut pas garder l'écran allumé automatiquement sur ce téléphone (accès par adresse IP, sans HTTPS).";
@@ -1620,6 +1700,7 @@
       if (map) map.invalidateSize();
       updateCityLabels(true);
       updateAwakeUi();
+      syncPhoneTopLayout();
     }, 150);
   }
   window.addEventListener('resize', onResize);
@@ -1654,7 +1735,7 @@
     const detail = $('install-notice-detail');
     const closeBtn = $('install-notice-close');
     const ua = navigator.userAgent || '';
-    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIOS = IS_IOS;
     let deferredPrompt = null;
     let hiddenByUser = false;
     const hide = (remember) => {

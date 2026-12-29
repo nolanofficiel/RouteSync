@@ -178,15 +178,17 @@ body.view-3d .leaflet-tooltip-pane { display: none; }
 .awake-help b { color: #fff; }
 .awake-help .btn { margin-top: 2px; }
 
-/* Video minuscule (1 px, invisible) qui garde l'ecran allume sur telephone. */
+/* Video minuscule (2 px, dans l'ecran) qui garde l'ecran allume sur telephone.
+   Sur iPhone, Safari peut ignorer une video hors ecran ou trop masquee. */
 .awake-video {
   position: absolute;
-  left: -10px;
-  top: -10px;
-  width: 1px;
-  height: 1px;
+  left: 0;
+  bottom: 0;
+  width: 2px;
+  height: 2px;
   opacity: 0.01;
   pointer-events: none;
+  z-index: 0;
 }
 
 .map-vignette {
@@ -460,7 +462,16 @@ body.is-phone .tool-compass {
   justify-content: center;
   gap: 0;
   padding: 2px 0 0;
+  order: 1;
 }
+/* Sur telephone : pas de plein ecran, pas de zoom +/-, reglages deplaces au-dessus de Recentrer. */
+body.is-phone #btn-fullscreen,
+body.is-phone #link-settings-top,
+body.is-phone #zoom-in,
+body.is-phone #zoom-out { display: none !important; }
+.tool-settings { display: none; }
+body.is-phone .tool-settings { display: grid; order: 2; }
+body.is-phone .map-tools #recenter { order: 3; }
 #compass-needle { transform-box: view-box; transform-origin: 50% 50%; transition: transform 0.1s linear; }
 .compass-mode { font-size: 7px; font-weight: 800; letter-spacing: 0.06em; line-height: 1; color: var(--muted); margin-top: -1px; }
 /* Le bouton Recentrer n'apparait que lorsque la carte n'est plus centree sur le camion. */
@@ -894,7 +905,7 @@ body.panels-hidden .side-col { display: none; }
   position: absolute;
   z-index: 30;
   left: 50%;
-  bottom: calc(186px + var(--safe-bottom));
+  bottom: calc(240px + var(--safe-bottom));
   transform: translateX(-50%);
   width: min(430px, calc(100vw - 24px));
   display: flex;
@@ -1061,10 +1072,19 @@ body.panels-hidden .side-col { display: none; }
   .hud-actions { margin-left: auto; gap: 6px; }
   #btn-panels { display: none; }
   .hbtn { width: 36px; height: 36px; border-radius: 50%; }
-  .status-chip { font-size: 10.5px; padding: 5px 10px; }
+  /* Etat de connexion juste sous le bandeau de navigation. */
+  .status-chip {
+    position: fixed;
+    z-index: 20;
+    top: var(--phone-status-top, calc(8px + var(--safe-top)));
+    left: calc(12px + var(--safe-left));
+    font-size: 10.5px;
+    padding: 5px 10px;
+    transition: top 0.15s ease;
+  }
 
-  /* Bandeau prochaine direction en haut, facon GPS de telephone */
-  .guidance { display: flex; top: calc(54px + var(--safe-top)); }
+  /* Bandeau prochaine direction tout en haut, facon GPS de telephone */
+  .guidance { display: flex; top: calc(8px + var(--safe-top)); }
 
   /* Vitesse : petite pastille en bas a gauche, au-dessus de la feuille du bas */
   .speed-cluster {
@@ -1083,9 +1103,21 @@ body.panels-hidden .side-col { display: none; }
   .limit-sign { width: 34px; height: 34px; border-width: 4px; font-size: 12px; }
   .gear-box, .cc-chip { display: none !important; }
 
-  /* Outils carte : zoom a droite, sous le bandeau de direction */
-  .map-tools { top: calc(94px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
-  body.has-guidance .map-tools { top: calc(184px + var(--safe-top)); }
+  /* Outils carte : boussole a droite, sous le bandeau de direction (zoom masque sur telephone) */
+  .map-tools { top: calc(48px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
+  body.has-guidance .map-tools { top: calc(138px + var(--safe-top)); }
+  /* Reglages : au-dessus du bouton Recentrer, en bas a droite. */
+  #btn-settings-mobile {
+    position: fixed;
+    right: calc(12px + var(--safe-right));
+    bottom: calc(178px + var(--safe-bottom));
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--panel);
+    color: var(--txt);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
   .tool { width: 40px; height: 40px; font-size: 20px; border-radius: 50%; }
   /* Bouton Recentrer : apparait en bas a droite des qu'on deplace la carte. */
   #recenter {
