@@ -55,7 +55,7 @@ Téléchargez `RouteSync-Setup-<version>.exe` dans la page **Releases** du dép�
 - « Démarrer RouteSync, installer le plugin dans le jeu et ouvrir l'application » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, lecteur intégré) puis ouvre l'application de bureau.
 - Les mises à jour suivantes s'installent seules (voir section 10).
 
-> **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier et lance le lecteur de télémétrie intégré (aucune autorisation administrateur demandée). Les étapes ci-dessous restent utiles pour une installation manuelle.
+> **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier, lance le lecteur de télémétrie intégré et prépare l'adresse **HTTPS** pour installer l'application sur le téléphone avec Chrome (Tailscale Funnel ; installe Tailscale par winget s'il manque). Seule l'activation de Funnel dans le compte Tailscale demande un clic (lien fourni). Les étapes ci-dessous restent utiles pour une installation manuelle.
 
 ### 3.1 Plugin de télémétrie (dans le jeu)
 
@@ -137,8 +137,9 @@ viennent directement du jeu.
 
 ## 6. Paramètres, PWA et sécurité
 
-- **Paramètres** (`/settings.html`) : état jeu/plugin/lecteur de télémétrie intégré, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
-- **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA, le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
+- **Paramètres** (`/settings.html`) : état jeu/plugin/lecteur de télémétrie intégré, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, **Installer sur le téléphone (Chrome)** avec bouton **Configurer HTTPS (Tailscale)**, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
+- **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA (« Installer l'application » dans Chrome), le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
+- **Installer avec Chrome (HTTPS gratuit via Tailscale)** : dans **Paramètres → Installer sur le téléphone (Chrome)**, le bouton **Configurer HTTPS (Tailscale)** lance `tailscale funnel --bg --https=8443 <port>` (Tailscale installé par winget s'il manque). Si Funnel n'est pas encore activé sur le compte Tailscale, RouteSync ouvre le lien d'activation (un clic, une seule fois par compte). Une fois actif : jeton d'accès automatiquement activé et adresse `https://<nom-du-PC>.<tailnet>.ts.net:8443/?token=…` affichée. Sur le téléphone, ouvrir cette adresse dans Chrome puis menu ⋮ → **Installer l'application** (l'application apparaît dans les applications, en plein écran). Chaque utilisateur a besoin de son propre compte Tailscale (gratuit) et de ce clic d'activation.
 - **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; aucun port de télémétrie exposé (lecteur local interne, sortie standard uniquement). L'accès depuis Internet (IP publique de la box) s'active dans Paramètres → Accès depuis Internet : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton.
 - **Jeton d'accès** : définir `ROUTESYNC_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
 - **HTTPS local** : fournir `TLS_CERT` et `TLS_KEY` (fichiers PEM) pour servir directement en HTTPS.
@@ -162,6 +163,7 @@ viennent directement du jeu.
 | `TLS_CERT`, `TLS_KEY` | vide | Certificat/clé PEM pour servir en HTTPS. |
 | `ROUTESYNC_TELEMETRY_READER` | `tools\telemetry-reader\RouteSyncTelemetry.exe` (dans le dossier de l'application) | Chemin du lecteur de télémétrie intégré (avancé). |
 | `ROUTESYNC_TELEM_AUTOSTART` | `1` | `0` = ne pas lancer/relancer automatiquement le lecteur de télémétrie. |
+| `TAILSCALE_EXE` | `C:\Program Files\Tailscale\tailscale.exe` | Chemin de l'outil Tailscale utilisé pour l'adresse HTTPS (avancé). |
 | `ETS2_MAP_VERSION` | `1.62` | Version des tuiles ETS2 (dossier `data/maps/<version>` de ETS2-map-toolkit). |
 | `ROUTESYNC_REPO` | `nolanofficiel/RouteSync` | Dépôt GitHub où sont publiées les versions. |
 | `ROUTESYNC_AUTO_UPDATE` | `1` | `0` = ne pas installer automatiquement les mises à jour (vérification et bouton manuel seulement). |
@@ -183,7 +185,8 @@ viennent directement du jeu.
 | POST | `/api/access` | Active/désactive l'accès depuis Internet (`{"publicAccess":true}`) ou change le port externe (`{"publicPort":2000}`). |
 | GET | `/tiles/{z}/{x}/{y}.png` | Tuiles de la carte ETS2 (cache `.cache/tiles`). |
 | POST | `/api/ping` | Test de communication (renvoie l'IP vue par le serveur). |
-| POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin et lance le lecteur de télémétrie intégré ; renvoie la liste des étapes. |
+| POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin, lance le lecteur de télémétrie intégré et prépare HTTPS (Tailscale Funnel) ; renvoie la liste des étapes. |
+| POST | `/api/https/setup` | Prépare l'adresse HTTPS pour installer l'application sur le téléphone avec Chrome (Tailscale Funnel) ; renvoie l'adresse ou le lien d'activation Funnel. |
 | POST | `/api/telemetry/start` | Démarre le lecteur de télémétrie intégré ; sinon indique qu'il manque (`needInstall`). |
 | POST | `/api/telemetry/stop` | Arrête le lecteur de télémétrie intégré et empêche sa relance automatique jusqu'à un nouveau démarrage. |
 | POST | `/api/shutdown` | Arrête proprement le serveur compagnon (bouton « Arrêter le serveur » de l'application). |
@@ -199,6 +202,7 @@ viennent directement du jeu.
 | « JEU DÉCONNECTÉ » alors que le jeu tourne | Le plugin n'était pas présent au lancement du jeu : relancez ETS2. Vérifiez `game.log.txt` : ligne `loading 'trucksim-gps-telemetry'`. |
 | « DONNÉES INDISPONIBLES » | Lecteur de télémétrie intégré arrêté : le serveur compagnon le relance ; sinon bouton « Démarrer la télémétrie » ou « Installer / réparer la télémétrie », puis consultez Paramètres → Journal. |
 | Téléphone : page inaccessible | Même Wi-Fi ? Pare-feu Windows port 2000 ? Bonne IP (Paramètres → Téléphone & réseau) ? |
+| Chrome : « Impossible d'installer l'application » | Chrome exige une adresse HTTPS : Paramètres → Installer sur le téléphone (Chrome) → **Configurer HTTPS (Tailscale)**, activer Funnel via le lien (un clic), puis ouvrir l'adresse `https://…:8443/?token=…` dans Chrome et choisir ⋮ → **Installer l'application**. |
 | Carte sans tuiles | Le premier affichage d'une zone télécharge les tuiles depuis GitHub (Internet requis une fois, puis cache local `.cache/tiles`). |
 | Tracé bleu absent pendant une livraison | Le réseau routier ETS2 se télécharge une seule fois (~62 Mo, cache `.cache/roads`, état visible dans Paramètres → Réseau routier ETS2). Sans Internet, l'itinéraire calculé reste indisponible ; distance et temps du jeu restent affichés. Le tracé réapparaît dès que le réseau est prêt. |
 | Plugin non détecté | Les DLL doivent être exactement celles de `tools/trucksim/plugins` (`bin\win_x64\plugins` et `win_x86\plugins`), puis relancer le jeu. |

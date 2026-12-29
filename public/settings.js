@@ -197,6 +197,14 @@
     const tr = diag.trail || {};
     $('trail-note').textContent = tr.count ? `${tr.count} points enregistrés.` : 'Aucun trajet enregistré pour le moment.';
 
+    // HTTPS pour installer l'application sur le telephone (Chrome)
+    const h = diag.https || {};
+    if (h.active && h.url) setClassVal($('d-https'), 'Prêt (HTTPS actif)', 'ok');
+    else if (!h.installed) setClassVal($('d-https'), 'Tailscale non installé sur le PC', 'warn');
+    else if (!h.connected) setClassVal($('d-https'), 'Tailscale non connecté', 'warn');
+    else setClassVal($('d-https'), 'Non configuré (bouton ci-dessous)', 'warn');
+    $('d-httpsurl').textContent = h.urlWithToken || h.url || '—';
+
     // Reseau
     renderUrls(diag);
     $('d-port').textContent = String(diag.port);
@@ -329,6 +337,46 @@
         ? "Jeton d'accès requis : renseignez-le ci-dessous."
         : `Échec de la communication : ${err.message}`;
       out.className = 'v ko';
+    }
+  });
+
+  // Configurer HTTPS (Tailscale Funnel) pour installer l'application sur le telephone avec Chrome.
+  $('btn-https').addEventListener('click', async () => {
+    const btn = $('btn-https');
+    const msg = $('https-msg');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Configuration HTTPS…';
+    msg.textContent = 'Configuration en cours…';
+    msg.className = 'set-dim';
+    try {
+      const r = await api('/api/https/setup', { method: 'POST', body: '{}' });
+      if (r.ok) {
+        msg.textContent = `HTTPS actif : ouvrez ${r.url} sur le téléphone (Chrome), puis menu ⋮ → « Installer l'application ».`;
+        msg.className = 'v ok';
+      } else if (r.enableUrl) {
+        msg.textContent = 'Activez Funnel dans Tailscale (un clic) : ';
+        const a = document.createElement('a');
+        a.href = r.enableUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'activer Funnel';
+        msg.appendChild(a);
+        msg.appendChild(document.createTextNode(", puis cliquez à nouveau sur « Configurer HTTPS »."));
+        msg.className = 'v warn';
+        window.open(r.enableUrl, '_blank', 'noopener');
+      } else {
+        msg.textContent = `${r.message || 'Configuration impossible'}${r.help ? ` ${r.help}` : ''}`;
+        msg.className = 'v ko';
+      }
+      logsKey = '';
+      refreshDiag();
+    } catch (err) {
+      msg.textContent = err.message === 'token_required' ? "Jeton d'accès requis : renseignez-le ci-dessous." : `Configuration impossible : ${err.message}`;
+      msg.className = 'v ko';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
     }
   });
 

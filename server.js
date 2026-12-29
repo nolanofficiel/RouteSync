@@ -82,6 +82,10 @@ const TELEM_AUTOSTART = process.env.ROUTESYNC_TELEM_AUTOSTART !== '0';
 // et ecrit une ligne JSON par rafraichissement (aucun serveur externe installe sur le PC).
 const TELEM_READER_EXE = process.env.ROUTESYNC_TELEMETRY_READER
   || path.join(__dirname, 'tools', 'telemetry-reader', 'RouteSyncTelemetry.exe');
+// HTTPS pour installer l'application sur le telephone (Chrome) : Tailscale Funnel.
+const TAILSCALE_EXE = process.env.TAILSCALE_EXE
+  || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe');
+const HTTPS_PORT = 8443;
 
 const FALLBACK_MAP_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
@@ -979,7 +983,8 @@ function tokenMatches(candidate) {
 function authOk(req, url) {
   if (!access.token) return true;
   if (tokenMatches(requestToken(req, url))) return true;
-  const proxied = Boolean(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers.forwarded);
+  const proxied = Boolean(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers.forwarded
+    || req.headers['x-forwarded-proto'] || req.headers['x-forwarded-host']);
   return isLoopback(clientIp(req)) && !proxied;
 }
 
@@ -1120,6 +1125,95 @@ async function accessSummary(forceIp) {
   };
 }
 
+/* ===================== HTTPS telephone (PWA) via Tailscale Funnel ===================== */
+
+function tsExec(args, timeout = 8000) {
+  try {
+    const out = execFileSync(TAILSCALE_EXE, args, { encoding: 'utf8', timeout, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    return { ok: true, out: String(out || '') };
+  } catch (err) {
+    const out = `${(err && err.stdout) || ''}\n${(err && err.stderr) || ''}`;
+    return { ok: false, out: out.trim() || String((err && err.message) || '') };
+  }
+}
+
+function httpsUrlWithToken(base) {
+  return `${base}/${access.token ? `?token=${encodeURIComponent(access.token)}` : ''}`;
+}
+
+let httpsCache = { at: 0, data: null };
+function httpsStatus(force) {
+  const now = Date.now();
+  if (!force && httpsCache.data && now - httpsCache.at < 5000) return httpsCache.data;
+  const info = {
+    installed: fs.existsSync(TAILSCALE_EXE),
+    connected: false,
+    host: null,
+    active: false,
+    port: HTTPS_PORT,
+    url: null,
+    urlWithToken: null,
+    error: null,
+  };
+  if (info.installed) {
+    const st = tsExec(['status', '--json']);
+    try {
+      const j = JSON.parse(st.out);
+      info.connected = j.BackendState === 'Running';
+      info.host = j.Self && j.Self.DNSName ? String(j.Self.DNSName).replace(/\.$/, '') : null;
+    } catch (_) { info.error = 'Tailscale ne répond pas'; }
+    if (info.connected && info.host) {
+      const fsOut = tsExec(['funnel', 'status', '--json']);
+      try {
+        const cfg = JSON.parse(fsOut.out);
+        const key = `${info.host}:${HTTPS_PORT}`;
+        const web = cfg && cfg.Web ? cfg.Web[key] : null;
+        const proxy = web && web.Handlers && web.Handlers['/'] ? String(web.Handlers['/'].Proxy || '') : '';
+        info.active = Boolean(proxy && proxy.includes(`:${PORT}`));
+        if (info.active) {
+          info.url = `https://${info.host}:${HTTPS_PORT}`;
+          info.urlWithToken = httpsUrlWithToken(info.url);
+        }
+      } catch (_) { /* pas de configuration Funnel */ }
+    }
+  }
+  httpsCache = { at: now, data: info };
+  return info;
+}
+
+// En HTTPS public, le jeton d'acces devient obligatoire (comme pour l'acces depuis Internet).
+function enablePublicTokenIfNeeded() {
+  let changed = false;
+  if (!access.publicAccess) { access.publicAccess = true; changed = true; }
+  if (!access.token) { access.token = crypto.randomBytes(16).toString('hex'); changed = true; }
+  if (changed && !ENV_TOKEN) saveConfig();
+}
+
+async function setupHttpsForPhone() {
+  const ts = httpsStatus(true);
+  if (!ts.installed) {
+    return { ok: false, reason: 'not_installed', message: "Tailscale n'est pas installé sur ce PC.", help: 'Installez Tailscale (tailscale.com/download), connectez-vous, puis relancez.' };
+  }
+  if (!ts.connected) {
+    return { ok: false, reason: 'not_connected', message: "Tailscale n'est pas connecté.", help: 'Ouvrez Tailscale et connectez-vous avec votre compte, puis relancez.' };
+  }
+  let after = ts;
+  if (!ts.active) {
+    const r = tsExec(['funnel', '--bg', `--https=${HTTPS_PORT}`, String(PORT)], 20000);
+    const m = (r.out || '').match(/https:\/\/login\.tailscale\.com\/f\/funnel[^\s"']*/);
+    after = httpsStatus(true);
+    if (!(after.active && after.url) && m) {
+      return { ok: false, reason: 'funnel_disabled', enableUrl: m[0], message: 'Activez Funnel pour ce PC dans Tailscale (un clic), puis relancez.', help: m[0] };
+    }
+    if (!(after.active && after.url)) {
+      return { ok: false, reason: 'error', message: 'Activation HTTPS impossible.', help: (r.out || '').trim().slice(0, 300) };
+    }
+  }
+  enablePublicTokenIfNeeded();
+  const base = `https://${after.host}:${HTTPS_PORT}`;
+  return { ok: true, reason: 'active', baseUrl: base, url: httpsUrlWithToken(base), message: `HTTPS actif : ${base}` };
+}
+
 function buildDiag() {
   const now = Date.now();
   return {
@@ -1143,6 +1237,7 @@ function buildDiag() {
       autostartEnabled: TELEM_AUTOSTART,
       stoppedByUser: telemetryStoppedByUser,
     },
+    https: httpsStatus(false),
     status: state.status,
     game: {
       connected: state.game.connected,
@@ -1405,6 +1500,21 @@ async function runSetup() {
   if (!telemOk && !telemDetail) telemDetail = 'Lecteur de télémétrie introuvable (réinstallez RouteSync)';
   add('telemetry', 'Lecteur de télémétrie intégré', readerFound && telemOk, telemDetail);
 
+  // 4) HTTPS pour installer l'application sur le telephone (Chrome) via Tailscale Funnel.
+  //    Si Tailscale manque, installation silencieuse par winget (une autorisation Windows peut s'afficher).
+  let httpsResult = { ok: false, reason: 'not_installed', message: 'Tailscale non installé' };
+  try {
+    if (!fs.existsSync(TAILSCALE_EXE) && process.platform === 'win32') {
+      runPs("Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','winget install --id Tailscale.Tailscale --exact --silent --accept-package-agreements --accept-source-agreements' -Wait", 240000);
+    }
+    httpsResult = await setupHttpsForPhone();
+  } catch (err) { httpsResult = { ok: false, reason: 'error', message: err.message }; }
+  let httpsDetail;
+  if (httpsResult.ok) httpsDetail = `${httpsResult.message} — sur le téléphone (Chrome) : ouvrez ${httpsResult.url} puis menu ⋮ → « Installer l'application »`;
+  else if (httpsResult.reason === 'funnel_disabled') httpsDetail = `À activer une fois (un clic) : ${httpsResult.enableUrl}`;
+  else httpsDetail = `${httpsResult.message}${httpsResult.help ? ` ${httpsResult.help}` : ''}`;
+  add('https', 'Installer sur le téléphone (Chrome, HTTPS)', httpsResult.ok, httpsDetail);
+
   // 5) Session de jeu en cours
   const gameRunning = /eurotrucks2|amtrucks/i.test(runPs('(Get-Process eurotrucks2,amtrucks -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName)'));
   await new Promise((r) => setTimeout(r, 350));
@@ -1422,8 +1532,8 @@ async function runSetup() {
   }
   add('session', 'Connexion au jeu', liveStatus, sessionDetail);
 
-  log('info', `Installation automatique : jeu=${gameDir}, plugin=${copied} copie(s), telemetrie=${telemOk}, session=${sessionDetail}`);
-  return { ok: pluginOk && telemOk, steps, gamePath: gameDir, needsGameRestart, status: state.status };
+  log('info', `Installation automatique : jeu=${gameDir}, plugin=${copied} copie(s), telemetrie=${telemOk}, https=${httpsResult.ok ? 'actif' : httpsResult.reason}, session=${sessionDetail}`);
+  return { ok: pluginOk && telemOk, steps, gamePath: gameDir, needsGameRestart, status: state.status, https: httpsResult };
 }
 
 /* ===================== Mise a jour automatique (GitHub Releases) ===================== */
@@ -1809,6 +1919,15 @@ async function handleRequest(req, res) {
     await new Promise((r) => setTimeout(r, 300));
     log('info', 'Telemetrie : arret demande (lecteur integre arrete)');
     sendJson(req, res, 200, { ok: true, reachable: false });
+    return;
+  }
+
+  if (pathname === '/api/https/setup') {
+    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    let result;
+    try { result = await setupHttpsForPhone(); } catch (err) { result = { ok: false, reason: 'error', message: err.message }; }
+    log('info', `HTTPS telephone : ${result.ok ? `actif (${result.baseUrl})` : `${result.reason} (${result.message})`}`);
+    sendJson(req, res, 200, result);
     return;
   }
 

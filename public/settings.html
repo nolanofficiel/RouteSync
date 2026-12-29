@@ -89,6 +89,16 @@
         <div class="kv"><span class="k">Jeton d'accès</span><span class="v" id="d-token">—</span></div>
         <div class="kv"><span class="k">Appareils connectés en direct</span><span class="v" id="d-ws">—</span></div>
       </div>
+      <div class="card-head" style="margin-top:14px"><span class="card-kicker">INSTALLER SUR LE TÉLÉPHONE (CHROME)</span></div>
+      <p class="set-note">Pour « Installer l'application » dans Chrome (et le mode plein écran), le téléphone a besoin d'une adresse <b>HTTPS</b>. RouteSync la prépare automatiquement avec Tailscale (Funnel) : un seul clic, puis ouvre l'adresse HTTPS sur le téléphone.</p>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">Installation Chrome (HTTPS)</span><span class="v" id="d-https">—</span></div>
+        <div class="kv"><span class="k">Adresse HTTPS à ouvrir sur le téléphone</span><span class="v mono" id="d-httpsurl">—</span></div>
+      </div>
+      <div class="set-row">
+        <button id="btn-https" class="btn btn-small" type="button">Configurer HTTPS (Tailscale)</button>
+        <span id="https-msg" class="set-dim">Ouvre l'adresse HTTPS nécessaire à « Installer l'application » dans Chrome.</span>
+      </div>
     </section>
 
     <!-- Acces depuis Internet (IP de la box) -->
