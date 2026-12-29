@@ -6,8 +6,8 @@ en cours, **en temps réel depuis le jeu**.
 
 - **Aucune donnée fictive** : tout vient de la télémétrie du jeu. Un champ absent s'affiche « Indisponible » ou « -- ».
 - **États réels** : `CONNECTÉ`, `JEU EN PAUSE`, `JEU DÉCONNECTÉ`, `DONNÉES INDISPONIBLES`, `Aucune livraison en cours`.
-- **Carte ETS2** (routes, autoroutes, villes, intersections) avec marqueur camion orienté et destination réelle de la livraison.
-- **PWA** : ajout à l'écran d'accueil, plein écran, écran maintenu allumé (selon navigateur/contexte HTTPS).
+- **Carte ETS2** (routes, autoroutes, villes, intersections) avec marqueur camion orienté et destination réelle de la livraison (entrepôt de l'entreprise). Bouton **3D / 2D** : vue 3D inclinée façon GPS, sans ciel, cap du camion en haut, la carte suit en continu le camion.
+- **Téléphone** : vue 3D inclinée par défaut, suivi du camion obligatoire, bandeau **« ÉCRAN MAINTENU ALLUMÉ »** (ou « EMPÊCHER LA MISE EN VEILLE » / réglage à faire si le navigateur refuse), ajout à l'écran d'accueil (PWA).
 - **Application Windows `RouteSync.exe`** : fenêtre dédiée avec la carte GPS intégrée, numéro de version affiché dans la barre, bouton **Mettre à jour** quand une version plus récente est publiée, boutons pour démarrer/arrêter le serveur et la télémétrie, installation/réparation de la télémétrie, icône près de l'horloge. Fermer la fenêtre la garde active en arrière-plan (serveur + télémétrie) ; « Quitter complètement » arrête tout.
 - **Page Paramètres** : diagnostic connexion jeu/télémétrie, adresses IP/port, test de communication, préférences d'affichage, démarrage automatique, journal technique, **support Discord**.
 - **Support & communauté** : serveur Discord RouteSync — https://discord.gg/FJbK9V9wRR (lien dans Paramètres et dans l'application Windows).
@@ -133,6 +133,8 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 | Événements | Toast réel à la fin d'une livraison (revenu, distance, dommages) ou annulation (pénalité), puis les anciennes données disparaissent. |
 
 **Sur téléphone en portrait**, l'écran est allégé : la carte occupe tout l'écran, une pastille indique la vitesse et la limitation, et une barre en bas résume la livraison (destination, temps restant estimé, distance restante, heure d'arrivée estimée = heure du jeu + temps estimé par le jeu). Touchez cette barre pour ouvrir la feuille **Détails** (navigation, livraison, camion) ; la croix la referme. En paysage, l'affichage compact précédent reste utilisé.
+
+**Sur téléphone, la carte est en vue 3D inclinée** (façon GPS : le bas est proche, le haut s'éloigne, sans ciel) et **tourne pour garder le cap du camion en haut** ; elle **suit toujours le camion** (déplacement libre désactivé, bouton **2D** pour revenir à la vue du dessus). En haut de l'écran, un bandeau affiche **« ÉCRAN MAINTENU ALLUMÉ »**. S'il n'est pas actif, il affiche **« EMPÊCHER LA MISE EN VEILLE »** : un toucher demande le maintien allumé (Wake Lock en HTTPS, sinon petite vidéo silencieuse en boucle, y compris en HTTP par adresse IP). Si le téléphone refuse, la page affiche le réglage à faire : Paramètres du téléphone → Écran → Mise en veille → Jamais.
 
 **Limites honnêtes du SDK SCS** (voir [docs/AUDIT.md](docs/AUDIT.md)) : pas d'instruction de virage, pas de polyligne
 d'itinéraire fournie par le jeu, pas de nom du modèle de remorque via le plugin actuel. Le tracé bleu est donc **calculé**

@@ -76,6 +76,114 @@ strong, b, .speed-val, .metric-val, .clock-val { font-variant-numeric: tabular-n
   background: #0a0d10;
 }
 
+/* ===================== Vue 3D inclinee (facon GPS, sans ciel) ===================== */
+/* La carte est un grand plan projete en perspective : le bas est proche (camion),
+   le haut s'eloigne (horizon compresse) ; la carte tourne pour garder le cap en haut. */
+body.view-3d .app {
+  perspective: 1100px;
+  perspective-origin: 50% 34%;
+}
+body.view-3d .map {
+  inset: auto;
+  left: 50%;
+  top: 66%;
+  width: 240vmax;
+  height: 240vmax;
+  transform: translate(-50%, -50%) rotateX(52deg) rotateZ(var(--map-rot, 0deg));
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+  background: transparent;
+}
+body.view-3d .map-vignette {
+  background: linear-gradient(180deg, rgba(6, 8, 10, 0.62) 0%, rgba(6, 8, 10, 0) 16%, rgba(6, 8, 10, 0) 58%, rgba(6, 8, 10, 0.6) 100%);
+}
+/* Etiquettes de villes (outils Leaflet) : texte incline et tourne en 3D, on les masque. */
+body.view-3d .leaflet-tooltip-pane { display: none; }
+
+/* ===================== Ecran maintenu allume (telephone) ===================== */
+
+.awake-chip {
+  position: absolute;
+  z-index: 18;
+  top: calc(52px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right));
+  padding: 7px 13px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid rgba(255, 154, 31, 0.55);
+  background: rgba(26, 17, 4, 0.95);
+  color: #ffd09a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.awake-chip[hidden] { display: none; }
+.awake-chip.is-on {
+  border-color: rgba(46, 204, 113, 0.5);
+  background: rgba(8, 22, 15, 0.93);
+  color: #9ff0c2;
+  pointer-events: none;
+}
+.awake-chip.is-warn {
+  border-color: rgba(229, 72, 77, 0.6);
+  background: rgba(32, 9, 10, 0.94);
+  color: #ffb3b5;
+}
+.awake-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 7px rgba(46, 204, 113, 0.9);
+  flex: none;
+}
+.awake-ico { font-size: 12px; line-height: 1; flex: none; }
+
+.awake-help {
+  position: absolute;
+  z-index: 40;
+  top: calc(96px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(350px, calc(100% - 28px - var(--safe-left) - var(--safe-right)));
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+  color: var(--txt);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.awake-help[hidden] { display: none; }
+.awake-help strong { display: block; font-size: 12.5px; letter-spacing: 0.06em; margin-bottom: 6px; color: #ffd09a; }
+.awake-help p { margin: 0 0 8px; color: var(--muted); }
+.awake-help b { color: #fff; }
+.awake-help .btn { margin-top: 2px; }
+
+/* Video minuscule (1 px, invisible) qui garde l'ecran allume sur telephone. */
+.awake-video {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 1px;
+  height: 1px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
 .map-vignette {
   position: absolute;
   inset: 0;
@@ -332,6 +440,9 @@ body[data-status="stale"] .status-chip .dot { background: var(--red); }
 }
 .tool:hover, .tool:focus-visible { background: var(--panel-2); border-color: var(--line-2); outline: none; }
 .tool.is-on { border-color: var(--amber); color: var(--amber-2); }
+.tool-3d { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
+/* Suivi obligatoire (telephone ou vue 3D) : le bouton Recentrer est inutile. */
+body.follow-locked #recenter { display: none; }
 
 /* ===================== Legende des traces ===================== */
 
@@ -857,11 +968,12 @@ body.panels-hidden .side-col { display: none; }
   .limit-sign { width: 34px; height: 34px; border-width: 4px; font-size: 12px; }
   .gear-box, .cc-chip { display: none !important; }
 
-  /* Outils carte : boutons ronds a droite, sous les actions du haut */
-  .map-tools { top: calc(52px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
+  /* Outils carte : boutons ronds a droite, sous la barre "ecran allume" */
+  .map-tools { top: calc(94px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
   .tool { width: 40px; height: 40px; font-size: 20px; border-radius: 50%; }
+  .tool-3d { font-size: 12.5px; }
 
-  .map-legend { top: calc(52px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 4px 8px; font-size: 9.5px; gap: 3px; }
+  .map-legend { top: calc(94px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 4px 8px; font-size: 9.5px; gap: 3px; }
 
   .pause-banner { top: auto; bottom: calc(166px + var(--safe-bottom)); padding: 6px 12px; }
   .pause-banner span { display: none; }

@@ -7,9 +7,20 @@
 (() => {
   'use strict';
 
+  // Telephone (ecran tactile + petit ecran) ou fenetre etroite en portrait (test) :
+  // la vue 3D inclinee, le suivi du camion et le maintien de l'ecran allume sont actifs.
+  const IS_COARSE = (() => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } })();
+  const IS_PHONE = (() => {
+    try {
+      const small = Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 900;
+      if (IS_COARSE && small) return true;
+      return window.matchMedia('(orientation: portrait) and (max-width: 700px)').matches;
+    } catch (_) { return false; }
+  })();
+
   const PREFS_KEY = 'routesync:prefs';
   const TOKEN_KEY = 'routesync:token';
-  const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true };
+  const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true, view3d: null };
   const FALLBACK_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
   const $ = (id) => document.getElementById(id);
@@ -25,6 +36,8 @@
       }
     }
   } catch (_) { /* preferences par defaut */ }
+  if (typeof prefs.view3d !== 'boolean') prefs.view3d = IS_PHONE;
+  document.body.classList.toggle('is-phone', IS_PHONE);
 
   let token = '';
   try {
@@ -101,6 +114,10 @@
   let cityLabelLayer = null;
   let cityLabelKey = '';
   let follow = prefs.follow;
+  let view3d = Boolean(prefs.view3d);
+  let bearing = 0; // rotation appliquee a la carte en vue 3D (degres CSS)
+  let bearingTarget = 0; // cap vise : -cap du camion (cap en haut, facon GPS)
+  let bearingRaf = null;
   let firstFixDone = false;
   let mapReady = false;
   let routeLine = null;
@@ -161,7 +178,7 @@
     }).addTo(map);
     map.setView([-250, 256], 5);
 
-    map.on('dragstart', () => { if (follow) setFollow(false); });
+    map.on('dragstart', () => { if (follow && !followLocked()) setFollow(false); });
     map.on('zoomend', () => scheduleCityLabels(60));
     map.on('moveend', () => scheduleCityLabels(350));
     $('map').classList.toggle('smooth-follow', follow);
@@ -241,8 +258,14 @@
     } else {
       truckMarker.setLatLng(ll);
     }
-    if (truckIconEl && s.position.headingDeg != null) {
-      truckIconEl.style.transform = `rotate(${s.position.headingDeg}deg)`;
+    if (view3d && s.live && s.position.headingDeg != null) bearingTarget = -s.position.headingDeg;
+    if (truckIconEl) {
+      if (view3d) {
+        // Cap en haut : la carte tourne, la fleche reste dirigee vers le haut.
+        truckIconEl.style.transform = `rotate(${-bearing}deg)`;
+      } else if (s.position.headingDeg != null) {
+        truckIconEl.style.transform = `rotate(${s.position.headingDeg}deg)`;
+      }
     }
     if (!firstFixDone) {
       firstFixDone = true;
@@ -802,6 +825,12 @@
   $('zoom-in').addEventListener('click', () => map && map.zoomIn());
   $('zoom-out').addEventListener('click', () => map && map.zoomOut());
   $('recenter').addEventListener('click', () => setFollow(true));
+  $('btn-view3d').addEventListener('click', () => {
+    view3d = !view3d;
+    prefs.view3d = view3d;
+    savePrefs();
+    applyViewMode();
+  });
   $('overlay-retry').addEventListener('click', () => { fetchState(); connectWs(); });
 
   // Installation automatique : trouve le jeu, copie le plugin, lance la telemetrie.
@@ -869,22 +898,209 @@
     if (mapReady) updateCityLabels(true);
   }
 
-  /* ===================== Ecran maintenu allume (Wake Lock) ===================== */
+  /* ===================== Vue 3D inclinee (facon GPS) et suivi force ===================== */
 
+  function followLocked() {
+    return Boolean(IS_PHONE || view3d);
+  }
+
+  function shortestAngle(from, to) {
+    return ((((to - from) % 360) + 540) % 360) - 180;
+  }
+
+  function startBearingLoop() {
+    if (bearingRaf) return;
+    const tick = () => {
+      const mapEl = $('map');
+      if (!view3d || !mapEl) { bearingRaf = null; return; }
+      const diff = shortestAngle(bearing, bearingTarget);
+      if (Math.abs(diff) > 0.05) {
+        bearing += diff * 0.16;
+        mapEl.style.setProperty('--map-rot', `${bearing.toFixed(2)}deg`);
+        if (truckIconEl) truckIconEl.style.transform = `rotate(${-bearing}deg)`;
+      }
+      bearingRaf = requestAnimationFrame(tick);
+    };
+    bearingRaf = requestAnimationFrame(tick);
+  }
+
+  function stopBearingLoop() {
+    if (bearingRaf) cancelAnimationFrame(bearingRaf);
+    bearingRaf = null;
+    bearing = 0;
+    bearingTarget = 0;
+    const mapEl = $('map');
+    if (mapEl) mapEl.style.removeProperty('--map-rot');
+  }
+
+  // Applique le mode de vue (2D vue du dessus / 3D inclinee, cap en haut) et le suivi.
+  function applyViewMode() {
+    const on = Boolean(view3d);
+    document.body.classList.toggle('view-3d', on);
+    const btn = $('btn-view3d');
+    if (btn) {
+      btn.classList.toggle('is-on', on);
+      btn.textContent = on ? '2D' : '3D';
+      const label = on ? 'Vue 2D (vue du dessus)' : 'Vue 3D inclinée (façon GPS)';
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    const locked = followLocked();
+    document.body.classList.toggle('follow-locked', locked);
+    if (mapReady && map) {
+      if (locked) map.dragging.disable();
+      else map.dragging.enable();
+      if (locked) setFollow(true);
+      map.invalidateSize();
+    }
+    if (on) {
+      if (state && state.live && state.position && state.position.headingDeg != null) bearingTarget = -state.position.headingDeg;
+      startBearingLoop();
+    } else {
+      stopBearingLoop();
+      if (truckIconEl) {
+        truckIconEl.style.transform = (state && state.live && state.position && state.position.headingDeg != null)
+          ? `rotate(${state.position.headingDeg}deg)`
+          : '';
+      }
+    }
+  }
+
+  /* ===================== Ecran maintenu allume (telephone) ===================== */
+
+  // But : empecher la mise en veille du telephone pendant la navigation.
+  // 1) Wake Lock natif (HTTPS ou localhost). 2) Repli : petite video silencieuse en
+  //    boucle (fonctionne aussi en HTTP sur Android/iOS). 3) Sinon : message pour
+  //    regler la mise en veille du telephone.
   let wakeLock = null;
-  async function requestWakeLock() {
-    if (!prefs.keepAwake || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  let awakeMode = 'off'; // 'off' | 'wakelock' | 'video' | 'none'
+
+  function isPortrait() {
+    try { return window.matchMedia('(orientation: portrait)').matches; } catch (_) { return false; }
+  }
+
+  function updateAwakeUi() {
+    const chip = $('awake-chip');
+    if (!chip) return;
+    const show = IS_PHONE && isPortrait() && prefs.keepAwake;
+    chip.hidden = !show;
+    if (!show) return;
+    if (awakeMode === 'wakelock' || awakeMode === 'video') {
+      chip.className = 'awake-chip is-on';
+      chip.innerHTML = '<span class="awake-dot" aria-hidden="true"></span>ÉCRAN MAINTENU ALLUMÉ';
+      chip.title = 'Le téléphone ne se met pas en veille';
+      chip.setAttribute('aria-label', 'Écran maintenu allumé');
+    } else if (awakeMode === 'none') {
+      chip.className = 'awake-chip is-warn';
+      chip.innerHTML = '<span class="awake-ico" aria-hidden="true">!</span>RÉGLER LA MISE EN VEILLE';
+      chip.title = 'Voir comment empêcher la mise en veille';
+      chip.setAttribute('aria-label', 'Régler la mise en veille du téléphone');
+    } else {
+      chip.className = 'awake-chip is-off';
+      chip.innerHTML = '<span class="awake-ico" aria-hidden="true">☀</span>EMPÊCHER LA MISE EN VEILLE';
+      chip.title = 'Toucher pour garder l\'écran allumé';
+      chip.setAttribute('aria-label', 'Empêcher la mise en veille du téléphone');
+    }
+  }
+
+  async function startAwakeVideo() {
+    const v = $('awake-video');
+    if (!v) return false;
     try {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    } catch (_) { /* refuse ou non disponible (HTTP local) */ }
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      const p = v.play();
+      if (p && typeof p.then === 'function') await p;
+      return !v.paused;
+    } catch (_) {
+      return false;
+    }
   }
+
+  async function enableKeepAwake(fromGesture) {
+    if (!prefs.keepAwake || document.visibilityState !== 'visible') return;
+    if (awakeMode === 'wakelock' || awakeMode === 'video') return;
+    // 1) Wake Lock natif (contexte securise : HTTPS ou localhost).
+    if ('wakeLock' in navigator && window.isSecureContext) {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        awakeMode = 'wakelock';
+        updateAwakeUi();
+        wakeLock.addEventListener('release', () => {
+          wakeLock = null;
+          if (awakeMode === 'wakelock') {
+            awakeMode = 'off';
+            updateAwakeUi();
+            setTimeout(() => { if (document.visibilityState === 'visible') enableKeepAwake(false); }, 1500);
+          }
+        });
+        return;
+      } catch (_) { /* refuse : on tente la video */ }
+    }
+    // 2) Repli : video silencieuse en boucle (acces HTTP par adresse IP, Android, iOS).
+    if (await startAwakeVideo()) {
+      awakeMode = 'video';
+      updateAwakeUi();
+      return;
+    }
+    // 3) Echec : message de reglage (surtout apres un geste de l'utilisateur).
+    if (fromGesture) {
+      awakeMode = 'none';
+      updateAwakeUi();
+      const help = $('awake-help');
+      if (help) help.hidden = false;
+    } else {
+      updateAwakeUi();
+    }
+  }
+
+  function initAwake() {
+    updateAwakeUi();
+    if (!IS_PHONE || !prefs.keepAwake) return;
+    enableKeepAwake(false);
+    for (const evt of ['pointerdown', 'keydown', 'touchstart']) {
+      window.addEventListener(evt, () => {
+        if (prefs.keepAwake && awakeMode !== 'wakelock' && awakeMode !== 'video') enableKeepAwake(true);
+      }, { once: true, passive: true });
+    }
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && prefs.keepAwake) requestWakeLock();
+    if (document.visibilityState !== 'visible') return;
+    if (awakeMode === 'video') {
+      startAwakeVideo();
+    } else if (awakeMode === 'off' || awakeMode === 'none') {
+      enableKeepAwake(false);
+    }
   });
-  for (const evt of ['pointerdown', 'keydown']) {
-    window.addEventListener(evt, () => requestWakeLock(), { once: true, passive: true });
+
+  const awakeChipEl = $('awake-chip');
+  if (awakeChipEl) {
+    awakeChipEl.addEventListener('click', () => {
+      if (awakeMode === 'wakelock' || awakeMode === 'video') return;
+      if (awakeMode === 'none') {
+        const help = $('awake-help');
+        if (help) help.hidden = false;
+        return;
+      }
+      enableKeepAwake(true);
+    });
   }
+  const awakeHelpCloseEl = $('awake-help-close');
+  if (awakeHelpCloseEl) awakeHelpCloseEl.addEventListener('click', () => { $('awake-help').hidden = true; });
+
+  // Texte d'aide adapte : sans HTTPS (adresse IP), le Wake Lock natif n'existe pas.
+  (function updateAwakeHelpText() {
+    const el = $('awake-help-text');
+    if (!el) return;
+    if ('wakeLock' in navigator && window.isSecureContext) {
+      el.textContent = "Le maintien allumé a été refusé par le navigateur. Touchez « EMPÊCHER LA MISE EN VEILLE » pour réessayer.";
+    } else {
+      el.textContent = "Cette page ne peut pas garder l'écran allumé automatiquement sur ce téléphone (accès par adresse IP, sans HTTPS).";
+    }
+  })();
 
   /* ===================== Redimensionnement ===================== */
 
@@ -894,6 +1110,7 @@
     resizeTimer = setTimeout(() => {
       if (map) map.invalidateSize();
       updateCityLabels(true);
+      updateAwakeUi();
     }, 150);
   }
   window.addEventListener('resize', onResize);
@@ -927,11 +1144,13 @@
       }
     } catch (_) { /* carte avec les limites par defaut */ }
     buildMap();
+    applyViewMode();
     if (follow && state && state.live && state.position) {
       map.setView(toLatLng(state.position.x, state.position.z), 7);
     }
     updateLegend();
     fetchTrail();
+    initAwake();
     await fetchState();
     connectWs();
   }

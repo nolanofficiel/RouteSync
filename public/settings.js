@@ -4,7 +4,7 @@
 
   const PREFS_KEY = 'routesync:prefs';
   const TOKEN_KEY = 'routesync:token';
-  const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true };
+  const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true, view3d: null };
   const $ = (id) => document.getElementById(id);
 
   let prefs = { ...DEFAULT_PREFS };
@@ -16,6 +16,7 @@
       }
     }
   } catch (_) { /* defauts */ }
+  if (typeof prefs.view3d !== 'boolean') delete prefs.view3d;
 
   let token = '';
   try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (_) { /* rien */ }
@@ -43,8 +44,8 @@
 
   function updateInstallNote() {
     const notes = [];
-    if ('wakeLock' in navigator && window.isSecureContext) notes.push('Écran maintenu allumé : disponible.');
-    else notes.push("Écran maintenu allumé et installation PWA : nécessitent HTTPS (ou localhost) sur ce navigateur.");
+    if ('wakeLock' in navigator && window.isSecureContext) notes.push('Écran maintenu allumé : disponible (et repli vidéo sur téléphone).');
+    else notes.push("Écran maintenu allumé sur téléphone : hors HTTPS, la page utilise une petite vidéo en boucle, sinon elle indique le réglage de mise en veille à faire. Installation PWA : nécessite HTTPS (ou localhost).");
     $('install-note').textContent = notes.join(' ');
   }
   updateInstallNote();
