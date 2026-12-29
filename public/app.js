@@ -170,12 +170,12 @@
     }).addTo(map);
 
     cityLabelLayer = L.layerGroup().addTo(map);
-    // Trace jaune (deja parcouru) puis trace bleu (itineraire) : sous les marqueurs.
+    // Exploration (gris-bleu discret) puis itineraire (jaune, comme le GPS du jeu) : sous les marqueurs.
     trailLine = L.polyline([], {
-      color: '#ffd23f', weight: 5, opacity: 0.85, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
+      color: '#8fa9c4', weight: 3.5, opacity: 0.62, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
     }).addTo(map);
     routeLine = L.polyline([], {
-      color: '#3da5ff', weight: 6, opacity: 0.95, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
+      color: '#ffc533', weight: 6, opacity: 0.96, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
     }).addTo(map);
     map.setView([-250, 256], 5);
 
@@ -297,7 +297,7 @@
       destMarker = L.marker(ll, {
         icon: L.divIcon({
           className: 'dest-marker',
-          html: `<div class="dest-pin"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 21V4h11l-2.2 4L16 12H5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg><span id="dest-pin-text"></span></div>`,
+          html: `<div class="dest-pin"><span class="dest-label" id="dest-pin-text"></span><svg class="dest-flag" viewBox="0 0 32 40" width="34" height="42" aria-hidden="true"><path d="M16 1C8.3 1 2 7.2 2 14.8 2 25.2 16 39 16 39s14-13.8 14-24.2C30 7.2 23.7 1 16 1Z" fill="#ff5a5f" stroke="#fff" stroke-width="2"/><path d="M11.5 20.5V10.5h8.2l-1.8 2.8 1.8 2.8h-8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`,
           iconSize: [0, 0],
           iconAnchor: [0, 0],
         }),
@@ -315,10 +315,10 @@
     }
   }
 
-  /* ===================== Trace bleu (itineraire) et jaune (parcouru) ===================== */
+  /* ===================== Trace d'exploration (parcouru) et trace jaune (itineraire) ===================== */
 
-  // Les deux traces viennent du serveur : positions reelles enregistrees (jaune) et
-  // itineraire routier calcule sur le reseau ETS2 (bleu). Rien n'est invente ici.
+  // Les deux traces viennent du serveur : positions reelles enregistrees (exploration,
+  // gris-bleu) et itineraire routier calcule sur le reseau ETS2 (jaune). Rien n'est invente ici.
   function drawTrail() {
     if (!trailLine) return;
     trailLine.setLatLngs(trailData.segments.map((seg) => seg.map((p) => toLatLng(p[0], p[1]))));
@@ -388,7 +388,7 @@
 
   // Synchronise les deux traces avec l'etat recu (WebSocket / REST).
   function syncTracks(s) {
-    // --- Jaune : chemin deja parcouru (enregistre par le serveur a partir des positions reelles)
+    // --- Exploration : chemin deja parcouru (enregistre par le serveur a partir des positions reelles)
     if (s.trailVersion != null && s.trailVersion !== trailData.version && Date.now() >= trailRetryAt) {
       const last = trailData.segments[trailData.segments.length - 1];
       const p = Array.isArray(s.trailLast) ? [Number(s.trailLast[0]), Number(s.trailLast[1])] : null;
@@ -416,7 +416,7 @@
       }
     }
 
-    // --- Bleu : itineraire calcule vers la destination (uniquement pendant une livraison active)
+    // --- Jaune : itineraire calcule vers la destination (uniquement pendant une livraison active)
     const jobActive = Boolean(s.live && s.job && s.job.active && s.job.destX != null && s.job.destZ != null);
     if (s.routeVersion != null && s.routeVersion !== routeViewVersion && Date.now() >= routeRetryAt) {
       if (!jobActive) {
@@ -477,7 +477,7 @@
     const pz0 = Number(pos.z);
     if (!Number.isFinite(px0) || !Number.isFinite(pz0)) return null;
 
-    // Point le plus proche du camion sur le trace bleu (projection sur chaque segment).
+    // Point le plus proche du camion sur le trace jaune de l'itineraire (projection sur chaque segment).
     // Le premier segment n'est qu'un raccord entre le camion et le noeud du reseau :
     // s'il fait un aller-retour vers ce noeud, on prefere le segment suivant proche.
     let best = null;

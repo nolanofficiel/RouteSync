@@ -206,7 +206,7 @@
     $('d-telemurl').textContent = t.url || '—';
     setClassVal($('d-err'), t.lastError || 'Aucune', t.lastError ? 'ko' : '');
 
-    // Reseau routier ETS2 (calcul du trace bleu) et trace parcouru (jaune)
+    // Reseau routier ETS2 (calcul du trace jaune de l'itineraire) et trace d'exploration
     const rd = diag.roads || {};
     if (rd.loaded) setClassVal($('d-roads'), `Prêt · ${(rd.edges || 0).toLocaleString('fr-FR')} routes`, 'ok');
     else if (rd.downloading) setClassVal($('d-roads'), `Téléchargement…${rd.progress != null ? ` ${rd.progress} %` : ''}`, 'warn');
@@ -396,14 +396,14 @@
     }
   });
 
-  // Effacer le trace jaune (chemin deja parcouru).
+  // Effacer le trace d'exploration (chemin deja parcouru).
   $('btn-clear-trail').addEventListener('click', async () => {
     const note = $('trail-note');
     const btn = $('btn-clear-trail');
     btn.disabled = true;
     try {
       await api('/api/trail/clear', { method: 'POST', body: '{}' });
-      note.textContent = 'Tracé parcouru effacé.';
+      note.textContent = "Tracé d'exploration effacé.";
       note.className = 'v ok';
       logsKey = '';
       refreshDiag();

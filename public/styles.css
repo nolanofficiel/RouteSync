@@ -214,26 +214,29 @@ body.view-3d .leaflet-tooltip-pane { display: none; }
 .truck-marker .truck-icon svg { display: block; }
 body[data-status="paused"] .truck-marker .truck-icon { opacity: 0.72; }
 
-/* Marqueur destination (issue d'une vraie livraison) */
+/* Marqueur destination (issue d'une vraie livraison) : epingle propre + etiquette sombre */
 .dest-marker { background: none; border: none; }
 .dest-marker .dest-pin {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 4px 9px 4px 5px;
-  background: var(--amber);
-  color: #1b1300;
-  border: 2px solid #1b1300;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  gap: 4px;
   transform: translate(-50%, -100%);
-  margin-top: -10px;
+  margin-top: -6px;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
 }
-.dest-marker .dest-pin svg { flex: none; }
+.dest-marker .dest-label {
+  padding: 3px 10px;
+  background: rgba(14, 18, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.dest-marker .dest-flag { display: block; }
 
 /* Etiquettes de villes */
 .leaflet-tooltip.city-label {
@@ -479,32 +482,6 @@ body.is-following #recenter { display: none; }
 .gd-next-arrow svg { width: 22px; height: 22px; display: block; }
 .gd-next-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.has-guidance .awake-chip { display: none; }
-
-/* ===================== Legende des traces ===================== */
-
-.map-legend {
-  position: absolute;
-  z-index: 6;
-  top: calc(192px + var(--safe-top));
-  left: calc(14px + var(--safe-left));
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 9px;
-  border-radius: 9px;
-  background: rgba(12, 15, 18, 0.92);
-  border: 1px solid var(--line);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--txt);
-  pointer-events: none;
-}
-.map-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.map-legend span[hidden] { display: none; }
-.map-legend .lg { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
-.lg-route { background: #3da5ff; box-shadow: 0 0 6px rgba(61, 165, 255, 0.8); }
-.lg-trail { background: #ffd23f; box-shadow: 0 0 6px rgba(255, 210, 63, 0.7); }
 
 /* ===================== Bandeau pause ===================== */
 
