@@ -35,20 +35,8 @@
     el.addEventListener('change', () => {
       prefs[key] = el.checked;
       try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) { /* rien */ }
-      if (key === 'keepAwake') {
-        // Repli : indique si l'ecran peut vraiment etre maintenu allume ici.
-        updateInstallNote();
-      }
     });
   }
-
-  function updateInstallNote() {
-    const notes = [];
-    if ('wakeLock' in navigator && window.isSecureContext) notes.push('Écran maintenu allumé : disponible (et repli vidéo sur téléphone).');
-    else notes.push("Écran maintenu allumé sur téléphone : hors HTTPS, la page utilise une petite vidéo en boucle, sinon elle indique le réglage de mise en veille à faire. Installation PWA : nécessite HTTPS (ou localhost).");
-    $('install-note').textContent = notes.join(' ');
-  }
-  updateInstallNote();
 
   function headers() {
     return token ? { 'X-Gps-Token': token } : {};
@@ -431,20 +419,90 @@
     }
   });
 
-  // Installation PWA (si le navigateur propose l'invite).
+  // Installation PWA : option permanente dans Parametres.
   let installPrompt = null;
+  function isInstalledApp() {
+    try {
+      return window.matchMedia('(display-mode: standalone)').matches
+        || window.matchMedia('(display-mode: fullscreen)').matches
+        || window.navigator.standalone === true;
+    } catch (_) { return false; }
+  }
+  function installHelpText() {
+    if (!window.isSecureContext) {
+      return "Installation indisponible sans HTTPS : activez l'accès depuis Internet ci-dessous, ou ouvrez RouteSync avec l'adresse https.";
+    }
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+      return "Sur iPhone : touchez Partager (carré avec une flèche), puis « Sur l'écran d'accueil ».";
+    }
+    if (/Android/i.test(ua)) {
+      return "Sur Android : menu ⋮ en haut à droite du navigateur, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+    }
+    return "Dans le menu du navigateur (⋮), choisissez « Installer l'application » ou « Installer RouteSync ».";
+  }
+  function updateInstallUi(message) {
+    const btn = $('btn-install');
+    const note = $('install-note');
+    if (!btn || !note) return;
+    if (isInstalledApp()) {
+      btn.hidden = true;
+      note.textContent = 'Application déjà installée sur cet appareil.';
+      return;
+    }
+    btn.hidden = false;
+    if (message) { note.textContent = message; return; }
+    if (!window.isSecureContext) {
+      btn.disabled = true;
+      note.textContent = installHelpText();
+    } else if (installPrompt) {
+      btn.disabled = false;
+      note.textContent = "Prêt : touchez « Installer l'application ».";
+    } else {
+      btn.disabled = false;
+      note.textContent = "Touchez « Installer l'application » pour ouvrir la fenêtre d'installation ou voir la marche à suivre.";
+    }
+  }
   window.addEventListener('beforeinstallprompt', (ev) => {
     ev.preventDefault();
     installPrompt = ev;
-    $('btn-install').hidden = false;
+    updateInstallUi();
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    try { localStorage.setItem('routesync:install-notice', 'installed'); } catch (_) { /* rien */ }
+    updateInstallUi('Application installée.');
   });
   $('btn-install').addEventListener('click', async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    try { await installPrompt.userChoice; } catch (_) { /* rien */ }
-    installPrompt = null;
-    $('btn-install').hidden = true;
+    const btn = $('btn-install');
+    if (installPrompt) {
+      const promptEvent = installPrompt;
+      installPrompt = null;
+      btn.disabled = true;
+      try {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          updateInstallUi('Installation lancée : confirmez dans la fenêtre du navigateur.');
+          btn.disabled = false;
+          return;
+        }
+        updateInstallUi('Installation annulée. Touchez à nouveau le bouton pour réessayer.');
+      } catch (_) {
+        updateInstallUi("La fenêtre d'installation n'a pas pu s'ouvrir. " + installHelpText());
+      }
+      btn.disabled = false;
+      return;
+    }
+    updateInstallUi(window.isSecureContext ? installHelpText() : '');
   });
+  if (window.matchMedia) {
+    try {
+      const mq = window.matchMedia('(display-mode: standalone)');
+      if (mq.addEventListener) mq.addEventListener('change', () => updateInstallUi());
+    } catch (_) { /* rien */ }
+  }
+  updateInstallUi();
 
   // Mise a jour automatique (GitHub Releases).
   const updateStatusLabels = {

@@ -20,6 +20,16 @@
   </header>
 
   <main class="set-main">
+    <!-- Installer l'application (PWA) -->
+    <section class="card set-card" aria-labelledby="h-install">
+      <div class="card-head"><span id="h-install" class="card-kicker">INSTALLER L'APPLICATION — WEB APP</span></div>
+      <p class="set-note">Ajoutez RouteSync sur l'écran d'accueil du téléphone (ou installez-la comme application sur PC) pour l'ouvrir en plein écran, comme une vraie application.</p>
+      <div class="set-row">
+        <button id="btn-install" class="btn btn-small" type="button">Installer l'application</button>
+        <span id="install-note" class="set-dim">Vérification…</span>
+      </div>
+    </section>
+
     <!-- Installation automatique -->
     <section class="card set-card" aria-labelledby="h-setup">
       <div class="card-head"><span id="h-setup" class="card-kicker">INSTALLATION AUTOMATIQUE</span></div>
@@ -113,10 +123,6 @@
       <label class="set-toggle"><input type="checkbox" id="pref-keepAwake"><span><b>Garder l'écran allumé</b><em>Sur téléphone : bandeau « Écran maintenu allumé » et message pour empêcher la mise en veille.</em></span></label>
       <label class="set-toggle"><input type="checkbox" id="pref-showCities"><span><b>Noms des villes</b><em>Étiquettes des villes ETS2 sur la carte.</em></span></label>
       <div class="set-row">
-        <button id="btn-install" class="btn btn-small" type="button" hidden>Installer l'application (PWA)</button>
-        <span id="install-note" class="set-dim"></span>
-      </div>
-      <div class="set-row">
         <button id="btn-clear-trail" class="btn btn-small btn-ghost" type="button">Effacer le tracé d'exploration</button>
         <span id="trail-note" class="set-dim"></span>
       </div>
@@ -154,6 +160,6 @@
     </div>
   </main>
 
-  <script src="/settings.js?v=1.17.0"></script>
+  <script src="/settings.js?v=1.19.4"></script>
 </body>
 </html>
