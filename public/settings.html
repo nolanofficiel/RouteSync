@@ -96,8 +96,8 @@
       <p class="set-note">C'est cet accès qui permet d'utiliser RouteSync sur le téléphone depuis n'importe où (4G/5G, autre Wi-Fi) et d'installer l'application avec Chrome. RouteSync crée un tunnel sécurisé avec Tailscale Funnel : aucun réglage de box, jeton d'accès obligatoire.</p>
       <div class="kv-grid">
         <div class="kv"><span class="k">Accès depuis Internet (tunnel HTTPS)</span><span class="v" id="d-https">—</span></div>
-        <div class="kv"><span class="k">Adresse Internet à ouvrir sur le téléphone</span><span class="v mono" id="d-httpsurl">—</span></div>
       </div>
+      <div id="https-urls" class="url-list"><span class="muted">Recherche de l'adresse Internet…</span></div>
       <div class="set-row">
         <button id="btn-https" class="btn btn-small" type="button">Activer l'accès Internet (Tailscale)</button>
         <span id="https-msg" class="set-dim">Crée l'adresse HTTPS sécurisée, utilisable en 4G/5G et pour « Installer l'application » dans Chrome.</span>

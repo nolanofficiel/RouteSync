@@ -111,25 +111,7 @@
     offline: 'DONNÉES INDISPONIBLES',
   };
 
-  let ursRendered = '';
-  function renderUrls(diag) {
-    const tokenSuffix = accessInfo && accessInfo.token ? `/?token=${encodeURIComponent(accessInfo.token)}` : '/';
-    const urls = (Array.isArray(diag.urls) ? diag.urls : []).map((u) => `${u}${tokenSuffix}`);
-    const key = urls.join('|');
-    const box = $('urls');
-    if (key === ursRendered) {
-      if (!urls.length && !box.dataset.emptyShown) {
-        box.dataset.emptyShown = '1';
-        box.innerHTML = '<span class="muted">Aucune adresse réseau privée détectée. Vérifiez la connexion Wi-Fi / Ethernet du PC.</span>';
-      }
-      return;
-    }
-    ursRendered = key;
-    box.dataset.emptyShown = '';
-    if (!urls.length) {
-      box.innerHTML = '<span class="muted">Aucune adresse réseau privée détectée. Vérifiez la connexion Wi-Fi / Ethernet du PC.</span>';
-      return;
-    }
+  function renderCopyList(box, urls) {
     box.innerHTML = '';
     for (const url of urls) {
       const row = document.createElement('div');
@@ -159,6 +141,28 @@
       row.appendChild(copy);
       box.appendChild(row);
     }
+  }
+
+  let ursRendered = '';
+  function renderUrls(diag) {
+    const tokenSuffix = accessInfo && accessInfo.token ? `/?token=${encodeURIComponent(accessInfo.token)}` : '/';
+    const urls = (Array.isArray(diag.urls) ? diag.urls : []).map((u) => `${u}${tokenSuffix}`);
+    const key = urls.join('|');
+    const box = $('urls');
+    if (key === ursRendered) {
+      if (!urls.length && !box.dataset.emptyShown) {
+        box.dataset.emptyShown = '1';
+        box.innerHTML = '<span class="muted">Aucune adresse réseau privée détectée. Vérifiez la connexion Wi-Fi / Ethernet du PC.</span>';
+      }
+      return;
+    }
+    ursRendered = key;
+    box.dataset.emptyShown = '';
+    if (!urls.length) {
+      box.innerHTML = '<span class="muted">Aucune adresse réseau privée détectée. Vérifiez la connexion Wi-Fi / Ethernet du PC.</span>';
+      return;
+    }
+    renderCopyList(box, urls);
   }
 
   let lastDiag = null;
@@ -203,7 +207,7 @@
     else if (!h.installed) setClassVal($('d-https'), 'Tailscale non installé sur le PC', 'warn');
     else if (!h.connected) setClassVal($('d-https'), 'Tailscale non connecté', 'warn');
     else setClassVal($('d-https'), 'Non activé (bouton ci-dessous)', 'warn');
-    $('d-httpsurl').textContent = h.urlWithToken || h.url || '—';
+    renderHttpsUrl(h);
 
     // Reseau
     renderUrls(diag);
