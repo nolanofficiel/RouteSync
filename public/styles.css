@@ -80,19 +80,18 @@ strong, b, .speed-val, .metric-val, .clock-val { font-variant-numeric: tabular-n
 /* La carte est un grand plan projete en perspective : le bas est proche (camion),
    le haut s'eloigne (horizon compresse) ; la carte tourne pour garder le cap en haut. */
 body.view-3d .app {
-  perspective: 1100px;
-  perspective-origin: 50% 34%;
+  perspective: 1600px;
+  perspective-origin: 50% 32%;
 }
 body.view-3d .map {
   inset: auto;
   left: 50%;
-  top: 66%;
-  width: 240vmax;
-  height: 240vmax;
-  transform: translate(-50%, -50%) rotateX(52deg) rotateZ(var(--map-rot, 0deg));
+  top: 64%;
+  width: 175vmax;
+  height: 175vmax;
+  transform: translate(-50%, -50%) rotateX(40deg) rotateZ(var(--map-rot, 0deg));
   transform-origin: 50% 50%;
   will-change: transform;
-  pointer-events: none;
   background: transparent;
 }
 body.view-3d .map-vignette {
@@ -440,9 +439,46 @@ body[data-status="stale"] .status-chip .dot { background: var(--red); }
 }
 .tool:hover, .tool:focus-visible { background: var(--panel-2); border-color: var(--line-2); outline: none; }
 .tool.is-on { border-color: var(--amber); color: var(--amber-2); }
-.tool-3d { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
-/* Suivi obligatoire (telephone ou vue 3D) : le bouton Recentrer est inutile. */
-body.follow-locked #recenter { display: none; }
+/* Le bouton Recentrer n'apparait que lorsque la carte n'est plus centree sur le camion. */
+body.is-following #recenter { display: none; }
+#recenter { border-color: rgba(255, 177, 0, 0.55); color: var(--amber-2); }
+
+/* ===================== Bandeau prochaine direction (telephone) ===================== */
+
+.guidance {
+  display: none;
+  position: absolute;
+  z-index: 19;
+  top: calc(54px + var(--safe-top));
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(155deg, #15575a 0%, #0f3d42 48%, #0c2f35 100%);
+  border: 1px solid rgba(140, 230, 220, 0.18);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  pointer-events: none;
+}
+.gd-main { display: flex; align-items: center; gap: 12px; padding: 12px 16px 11px; }
+.gd-arrow { flex: none; width: 56px; height: 56px; display: grid; place-items: center; color: #fff; }
+.gd-arrow svg { width: 52px; height: 52px; display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.gd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gd-dist { font-size: 30px; font-weight: 800; line-height: 1.04; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.gd-instr { font-size: 19px; font-weight: 700; line-height: 1.18; color: #ecfdf9; overflow-wrap: anywhere; }
+.gd-next {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 16px 9px;
+  background: rgba(0, 0, 0, 0.22);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13.5px; font-weight: 700; color: #d8f5ef;
+}
+.gd-next-label { font-weight: 800; color: #fff; }
+.gd-next-arrow { flex: none; display: inline-flex; width: 22px; height: 22px; color: #ffd86b; }
+.gd-next-arrow svg { width: 22px; height: 22px; display: block; }
+.gd-next-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.has-guidance .awake-chip { display: none; }
 
 /* ===================== Legende des traces ===================== */
 
@@ -856,46 +892,55 @@ body.panels-hidden .side-col { display: none; }
 
 /* ===================== Barre du bas (telephone portrait) ===================== */
 
+/* Petit trait (poignee) pour monter ou redescendre la feuille du bas. */
+.sheet-grip-bar {
+  display: block;
+  width: 42px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  flex: none;
+}
+
 .phone-bar {
   display: none;
   position: absolute;
   z-index: 20;
-  left: 50%;
-  bottom: calc(10px + var(--safe-bottom));
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - 20px - var(--safe-left) - var(--safe-right)));
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px 10px 16px;
-  background: rgba(12, 15, 18, 0.97);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  background: var(--panel-solid);
   border: 1px solid var(--line-2);
-  border-radius: 22px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  border-bottom: none;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
   color: var(--txt);
-  font: inherit;
   text-align: left;
+  touch-action: none;
+  cursor: grab;
   -webkit-appearance: none;
   appearance: none;
 }
-.phone-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.phone-bar > .sheet-grip-bar { margin: 9px auto 7px; }
+.phone-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 0 2px 2px; }
 .phone-dest {
   font-size: 11.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
   color: var(--amber-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .phone-time {
-  font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -0.01em;
+  font-size: 32px; font-weight: 800; line-height: 1.05; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .phone-bar:not(.is-active) .phone-time { font-size: 20px; color: var(--muted); }
 .phone-sub {
-  font-size: 12px; font-weight: 600; color: var(--muted);
+  font-size: 12.5px; font-weight: 600; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.phone-more {
-  flex: none; width: 46px; height: 46px; display: grid; place-items: center;
-  border-radius: 50%; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line-2); color: var(--txt);
-}
-.phone-bar:active .phone-more { background: rgba(255, 255, 255, 0.14); }
 
 /* En-tete de la feuille "Details" : visible seulement sur telephone en portrait. */
 .sheet-head { display: none; }
@@ -915,6 +960,22 @@ body.panels-hidden .side-col { display: none; }
   .gear-box strong { font-size: 14px; }
   .side-col { top: calc(46px + var(--safe-top)); width: 270px; gap: 7px; }
   .map-tools { right: calc(14px + var(--safe-right) + 278px); bottom: calc(12px + var(--safe-bottom)); }
+  .guidance {
+    display: flex;
+    top: calc(42px + var(--safe-top));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: clamp(160px, calc(100vw - 505px), 285px);
+    border-radius: 14px;
+  }
+  .gd-main { padding: 6px 10px 5px; gap: 8px; }
+  .gd-arrow { width: 34px; height: 34px; }
+  .gd-arrow svg { width: 32px; height: 32px; }
+  .gd-dist { font-size: 19px; }
+  .gd-instr { font-size: 13px; }
+  .gd-next { padding: 4px 10px 5px; font-size: 11px; gap: 6px; }
+  .gd-next-arrow, .gd-next-arrow svg { width: 16px; height: 16px; }
   body.panels-hidden .map-tools { right: calc(14px + var(--safe-right)); }
   .map-legend { top: calc(128px + var(--safe-top)); padding: 4px 7px; font-size: 9.5px; gap: 3px; }
   .kv.opt { display: none; }
@@ -951,10 +1012,13 @@ body.panels-hidden .side-col { display: none; }
   .hbtn { width: 36px; height: 36px; border-radius: 50%; }
   .status-chip { font-size: 10.5px; padding: 5px 10px; }
 
-  /* Vitesse : petite pastille en bas a gauche, au-dessus du resume */
+  /* Bandeau prochaine direction en haut, facon GPS de telephone */
+  .guidance { display: flex; top: calc(54px + var(--safe-top)); }
+
+  /* Vitesse : petite pastille en bas a gauche, au-dessus de la feuille du bas */
   .speed-cluster {
     top: auto;
-    bottom: calc(104px + var(--safe-bottom));
+    bottom: calc(122px + var(--safe-bottom));
     left: calc(10px + var(--safe-left));
     display: flex;
     align-items: center;
@@ -968,37 +1032,50 @@ body.panels-hidden .side-col { display: none; }
   .limit-sign { width: 34px; height: 34px; border-width: 4px; font-size: 12px; }
   .gear-box, .cc-chip { display: none !important; }
 
-  /* Outils carte : boutons ronds a droite, sous la barre "ecran allume" */
+  /* Outils carte : zoom a droite, sous le bandeau de direction */
   .map-tools { top: calc(94px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
+  body.has-guidance .map-tools { top: calc(184px + var(--safe-top)); }
   .tool { width: 40px; height: 40px; font-size: 20px; border-radius: 50%; }
-  .tool-3d { font-size: 12.5px; }
+  /* Bouton Recentrer : apparait en bas a droite des qu'on deplace la carte. */
+  #recenter {
+    position: fixed;
+    right: calc(12px + var(--safe-right));
+    bottom: calc(122px + var(--safe-bottom));
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--amber);
+    color: #1b1300;
+    border-color: transparent;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
 
-  .map-legend { top: calc(94px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 4px 8px; font-size: 9.5px; gap: 3px; }
+  .map-legend { display: none; }
 
-  .pause-banner { top: auto; bottom: calc(166px + var(--safe-bottom)); padding: 6px 12px; }
+  .pause-banner { top: auto; bottom: calc(190px + var(--safe-bottom)); padding: 6px 12px; }
   .pause-banner span { display: none; }
   .toast { top: calc(100px + var(--safe-top)); }
   .attrib { display: none; }
 
-  /* Feuille "Details" : les panneaux complets, caches tant qu'on ne touche pas la barre du bas */
+  /* Feuille "Details" : monte du bas avec le petit trait, redescend de la meme facon */
   .panels {
     position: absolute;
-    inset: 64px 0 0 0;
+    inset: calc(46px + var(--safe-top)) 0 0 0;
     z-index: 34;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 0 calc(12px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(12px + var(--safe-left));
     overflow-y: auto;
-    background: var(--bg);
+    background: var(--panel-solid);
     border-top: 1px solid var(--line-2);
-    border-radius: 20px 20px 0 0;
+    border-radius: 22px 22px 0 0;
     box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
-    transform: translateY(103%);
+    transform: translateY(102%);
     visibility: hidden;
-    transition: transform 0.28s ease, visibility 0.28s;
+    transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.3, 1), visibility 0.3s;
   }
   body.sheet-open .panels { transform: translateY(0); visibility: visible; }
   .sheet-head {
@@ -1006,21 +1083,25 @@ body.panels-hidden .side-col { display: none; }
     top: 0;
     z-index: 2;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 0 8px;
-    background: var(--bg);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 0 0 8px;
+    background: var(--panel-solid);
   }
-  .sheet-close {
-    width: 36px;
-    height: 36px;
+  .sheet-grip {
+    width: 100%;
+    height: 30px;
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid var(--line-2);
-    color: var(--txt);
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    touch-action: none;
+    cursor: pointer;
   }
+  .sheet-grip .sheet-grip-bar { margin: 8px auto 0; }
   .nav-card {
     position: static;
     width: auto;
