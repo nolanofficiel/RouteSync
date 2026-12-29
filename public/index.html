@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0e1114">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ETS2 GPS">
+  <title>ETS2 GPS · Navigation poids lourd</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-status="offline">
+  <div id="app" class="app">
+    <!-- Carte ETS2 plein ecran -->
+    <div id="map" class="map" aria-label="Carte Euro Truck Simulator 2"></div>
+    <div class="map-vignette" aria-hidden="true"></div>
+
+    <!-- Barre superieure -->
+    <header class="hud-top">
+      <div class="brand" aria-label="ETS2 GPS">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2 21 21l-9-5-9 5Z" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-name">ETS2 <b>GPS</b></span>
+      </div>
+
+      <div id="status-chip" class="status-chip" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-chip-text">CONNEXION…</span>
+      </div>
+
+      <div id="game-clock" class="game-clock" title="Heure dans le jeu" hidden>
+        <span class="micro">HEURE JEU</span>
+        <span id="game-clock-label" class="clock-val">--:--</span>
+      </div>
+
+      <nav class="hud-actions" aria-label="Commandes">
+        <button id="btn-panels" class="hbtn" type="button" aria-pressed="true" title="Afficher ou masquer les panneaux" aria-label="Afficher ou masquer les panneaux">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 4v16" stroke="currentColor" stroke-width="1.8"/></svg>
+        </button>
+        <button id="btn-fullscreen" class="hbtn" type="button" title="Plein écran" aria-label="Plein écran">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="hbtn" href="/settings.html" title="Paramètres" aria-label="Paramètres">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 3.5c0-.5 0-1-.1-1.5l2-1.5-2-3.4-2.3.9c-.8-.6-1.6-1.1-2.6-1.4L15 3h-4l-.4 2.4c-1 .3-1.8.8-2.6 1.4l-2.3-.9-2 3.4 2 1.5a9 9 0 0 0 0 3L3.7 15.3l2 3.4 2.3-.9c.8.6 1.6 1.1 2.6 1.4L11 21h4l.4-2.4c1-.3 1.8-.8 2.6-1.4l2.3.9 2-3.4-2-1.5c.1-.5.1-1 .1-1.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <!-- Bloc vitesse (style GPS poids lourd) -->
+    <section class="speed-cluster" aria-label="Vitesse et rapport">
+      <div class="speed-main">
+        <span id="speed-val" class="speed-val">--</span>
+        <span class="speed-unit">km/h</span>
+      </div>
+      <div class="speed-side">
+        <div id="limit-sign" class="limit-sign na" title="Limitation de vitesse affichée par le jeu">
+          <span id="limit-val">--</span>
+        </div>
+        <div class="gear-box">
+          <span class="micro">RAPPORT</span>
+          <strong id="gear-val">–</strong>
+        </div>
+      </div>
+      <div id="cc-chip" class="cc-chip" hidden>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 12a8 8 0 1 1 14 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 13 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>RÉGULATEUR</span><b id="cc-val"></b>
+      </div>
+    </section>
+
+    <!-- Outils carte -->
+    <div class="map-tools" role="group" aria-label="Carte">
+      <button id="zoom-in" class="tool" type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+      <button id="zoom-out" class="tool" type="button" aria-label="Zoom arrière" title="Zoom arrière">−</button>
+      <button id="recenter" class="tool tool-recenter" type="button" aria-label="Recentrer sur le camion" title="Recentrer sur le camion">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <!-- Bandeau pause -->
+    <div id="pause-banner" class="pause-banner" hidden role="status">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+      <div><strong>JEU EN PAUSE</strong><span>Position et données figées — reprise automatique</span></div>
+    </div>
+
+    <!-- Panneaux : navigation, livraison, camion -->
+    <div id="panels" class="panels">
+      <section id="nav-card" class="card nav-card" aria-label="Navigation">
+        <div class="card-head">
+          <span class="card-kicker">NAVIGATION</span>
+          <span id="nav-state" class="badge badge-off">GPS INACTIF</span>
+        </div>
+
+        <div id="nav-route" class="nav-route" hidden>
+          <div class="nav-dest">
+            <span class="micro">DESTINATION</span>
+            <strong id="nav-dest" class="nav-dest-city">—</strong>
+            <span id="nav-dest-company" class="nav-dest-company">—</span>
+          </div>
+          <div class="nav-metrics">
+            <div class="metric">
+              <span class="micro">DISTANCE RESTANTE</span>
+              <strong id="nav-distance" class="metric-val">—</strong>
+            </div>
+            <div class="metric">
+              <span class="micro">TEMPS ESTIMÉ</span>
+              <strong id="nav-eta" class="metric-val">—</strong>
+            </div>
+          </div>
+          <div class="nav-instr">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="nav-instr-text">Instruction de virage : indisponible (non fournie par le jeu)</span>
+          </div>
+        </div>
+
+        <div id="nav-noroute" class="nav-noroute">
+          <strong id="nav-noroute-title">Aucun itinéraire actif</strong>
+          <span id="nav-noroute-sub" class="muted">La navigation s'affiche dès qu'une livraison est en cours.</span>
+        </div>
+      </section>
+
+      <aside class="side-col">
+        <section id="job-card" class="card job-card" aria-label="Livraison en cours">
+          <div class="card-head">
+            <span class="card-kicker">LIVRAISON</span>
+            <span id="job-badge" class="badge badge-live" hidden>EN COURS</span>
+          </div>
+
+          <div id="job-body" hidden>
+            <div class="job-cargo">
+              <strong id="job-cargo">—</strong>
+              <span id="job-route" class="job-route">—</span>
+            </div>
+            <div class="kv-grid">
+              <div class="kv"><span class="k">Destinataire</span><span class="v" id="job-company">—</span></div>
+              <div class="kv"><span class="k">Distance restante</span><span class="v" id="job-remaining">—</span></div>
+              <div class="kv"><span class="k">Temps restant estimé</span><span class="v" id="job-eta">—</span></div>
+              <div class="kv"><span class="k">Échéance</span><span class="v" id="job-deadline">—</span></div>
+              <div class="kv"><span class="k">Avant échéance</span><span class="v" id="job-deadline-left">—</span></div>
+              <div class="kv"><span class="k">Récompense</span><span class="v" id="job-reward">—</span></div>
+              <div class="kv opt"><span class="k">Masse</span><span class="v" id="job-mass">—</span></div>
+              <div class="kv opt"><span class="k">Distance prévue</span><span class="v" id="job-planned">—</span></div>
+              <div class="kv"><span class="k">Dommages cargaison</span><span class="v" id="job-damage">—</span></div>
+              <div class="kv opt"><span class="k">Départ</span><span class="v" id="job-source">—</span></div>
+            </div>
+          </div>
+
+          <div id="job-empty" class="job-empty">
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg>
+            <strong>Aucune livraison en cours</strong>
+            <span class="muted">Les informations réelles de la mission s'affichent ici dès qu'une livraison commence.</span>
+          </div>
+        </section>
+
+        <section id="truck-card" class="card truck-card" aria-label="Camion">
+          <div class="card-head">
+            <span class="card-kicker">CAMION</span>
+            <span id="truck-plate" class="truck-plate">—</span>
+          </div>
+          <div class="truck-name-row">
+            <strong id="truck-name">—</strong>
+            <span id="truck-engine" class="chip chip-neutral">—</span>
+          </div>
+          <div class="fuel-row">
+            <span class="micro">CARBURANT</span>
+            <div class="fuel-bar" role="progressbar" aria-label="Carburant restant"><span id="truck-fuel-bar"></span></div>
+            <span id="truck-fuel-text" class="fuel-text">—</span>
+          </div>
+          <div class="truck-grid">
+            <div class="mini-stat"><span class="micro">RÉGIME</span><strong id="truck-rpm">—</strong></div>
+            <div class="mini-stat"><span class="micro">RAPPORT</span><strong id="truck-gear">—</strong></div>
+            <div class="mini-stat"><span class="micro">RÉGULATEUR</span><strong id="truck-cc">—</strong></div>
+            <div class="mini-stat"><span class="micro">REMORQUE</span><strong id="truck-trailer">—</strong></div>
+            <div class="mini-stat"><span class="micro">COMPTEUR</span><strong id="truck-odometer">—</strong></div>
+            <div class="mini-stat"><span class="micro">VITESSE</span><strong id="truck-speed">—</strong></div>
+          </div>
+          <div id="truck-extra" class="truck-extra" hidden></div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="attrib">Carte ETS2 © SCS Software · tuiles ETS2-map-toolkit (TsMap) · Leaflet</div>
+
+    <!-- Superposition etats non connectes -->
+    <div id="overlay" class="overlay" hidden>
+      <div class="overlay-card" role="alertdialog" aria-labelledby="overlay-title" aria-describedby="overlay-text">
+        <div class="overlay-icon" aria-hidden="true">
+          <svg id="overlay-icon-svg" viewBox="0 0 24 24" width="34" height="34"><path d="M12 3v4m0 10v4M3 12h4m10 0h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </div>
+        <h1 id="overlay-title">JEU DÉCONNECTÉ</h1>
+        <p id="overlay-text">—</p>
+        <p id="overlay-hint" class="overlay-hint">—</p>
+        <div class="overlay-actions">
+          <button id="overlay-setup" class="btn" type="button">Installation automatique</button>
+          <a class="btn btn-ghost" href="/settings.html">Paramètres</a>
+          <button id="overlay-retry" class="btn btn-ghost" type="button">Réessayer</button>
+        </div>
+        <div id="overlay-setup-result" class="setup-result" hidden></div>
+        <div class="overlay-foot"><span class="spinner" aria-hidden="true"></span> Reconnexion automatique</div>
+      </div>
+    </div>
+
+    <!-- Dialogue jeton d'acces -->
+    <div id="token-dialog" class="overlay" hidden>
+      <form id="token-form" class="overlay-card token-card">
+        <h1>JETON D'ACCÈS REQUIS</h1>
+        <p>Ce serveur est protégé par un jeton (<code>ETS2_GPS_TOKEN</code>). Saisissez-le pour continuer.</p>
+        <input id="token-input" class="input" type="password" autocomplete="off" placeholder="Jeton d'accès" required>
+        <div class="overlay-actions">
+          <button class="btn" type="submit">Valider</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+# Architecture — ETS2 GPS
+
+## 1. Vue d'ensemble
+
+```
+┌──────────────────────── PC (Windows) ────────────────────────┐        ┌── Téléphone / tablette ──┐
+│                                                              │        │                           │
+│  Euro Truck Simulator 2                                      │        │  Chrome / Firefox         │
+│   └─ trucksim-gps-telemetry.dll (plugin, révision 17)        │        │  http://IP-DU-PC:2000     │
+│        └─ mémoire partagée Local\TSGPSTelemetry (32 Ko)      │        │  (PWA, plein écran)       │
+│                                                              │        │                           │
+│  TruckSim GPS Telemetry Server (GPL-3.0, port 31377)         │        │                           │
+│   └─ GET http://127.0.0.1:31377/api/ets2/telemetry (JSON)    │        │                           │
+│                          │  polling 250 ms                   │        │                           │
+│                          ▼                                   │        │                           │
+│  Serveur compagnon Node.js (server.js, port 2000, 0.0.0.0)   │        │                           │
+│   ├─ collecteur + normalisation + machine d'états            │  WS    │                           │
+│   ├─ WebSocket /ws  ─────────────────────────────────────────┼───────►│  app.js (vanilla JS)      │
+│   ├─ REST /api/state, /api/diag, /api/cities, /api/ping, …   │  REST  │  Leaflet + tuiles ETS2    │
+│   ├─ tuiles /tiles/{z}/{x}/{y}.png (cache .cache/tiles)      │◄───────┤  /settings.html           │
+│   ├─ fichiers statiques PWA (public/)                        │        │                           │
+│   └─ relance auto du serveur de télémétrie si injoignable    │        └───────────────────────────┘
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- **Un seul processus applicatif côté PC** à lancer : `server.js` (Node.js, aucune dépendance npm).
+- Le serveur de télémétrie tiers et le plugin sont installés une seule fois.
+
+## 2. Flux de données
+
+1. **Plugin → mémoire partagée** : à chaque image, le plugin écrit l'état SDK complet dans `Local\TSGPSTelemetry`.
+2. **Serveur de télémétrie → JSON** : il expose l'état au format `TelemetryV1` (champs `game`, `truck`, `trailers[]`, `job`, `navigation`, `gameplay`).
+3. **Serveur compagnon (toutes les 250 ms)** : `fetch` sur `TELEMETRY_URL` (timeout 900 ms) puis `buildState(raw, meta)` produit l'objet normalisé `state` :
+   - extrait et convertit les unités (vitesse km/h, distance m, carburant L, masse kg, caps en degrés) ;
+   - convertit les dates « an 1 » du jeu en minutes/heures lisibles ;
+   - active/désactive la livraison selon `gameplay.onJob` + drapeaux d'événements ;
+   - applique la machine d'états ci-dessous.
+4. **Diffusion** : l'état est poussé sur `/ws` dès qu'il change (heartbeat max 1 s) et servi à la demande sur `/api/state`. Le client se reconnecte automatiquement (WebSocket) et bascule en polling REST si nécessaire (chien de garde 2,5 s).
+5. **Affichage** : `app.js` met à jour le DOM (vitesse, navigation, livraison, camion, carte) sans rechargement.
+
+## 3. Machine d'états
+
+| `status` | Condition (dans l'ordre) | Affichage |
+| --- | --- | --- |
+| `offline` | serveur de télémétrie injoignable / JSON invalide | superposition **DONNÉES INDISPONIBLES** (serveur 31377), données effacées |
+| `waiting` | `game.connected === false` (jeu fermé, plugin inactif, partie non chargée) | superposition **JEU DÉCONNECTÉ**, données effacées |
+| `paused` | `game.paused === true` | bandeau **JEU EN PAUSE**, dernières données réelles figées affichées |
+| `stale` | connecté, non paused, aucune donnée ne change depuis > max(10 s, 2,5 min de jeu) | superposition **DONNÉES INDISPONIBLES** (données figées), données effacées |
+| `connected` | sinon | tout est affiché et actualisé |
+
+Règles anti-données-périmées : quand `status` n'est pas `connected`/`paused`, le serveur renvoie `position`, `job`,
+`truck`, `trailer`, `navigation` à `null` — le téléphone ne peut donc jamais afficher une ancienne position ou une
+ancienne livraison comme actuelle.
+
+### Fin de livraison
+
+Les drapeaux `jobDelivered` / `jobCancelled` du SDK sont des bascules : tout changement est détecté, un événement
+`{ type: 'delivered' | 'cancelled', revenue, distanceKm, cargoDamagePct, penalty }` est diffusé 10 s (toast), et la
+livraison est masquée (`suppressJob`) tant que `gameplay.onJob` n'est pas retombé à `false` puis remonté pour une
+nouvelle mission. Après livraison : panneau « Aucune livraison en cours », marqueur destination retiré.
+
+## 4. Objet `state` normalisé
+
+```jsonc
+{
+  "ts": 1798562785033,
+  "status": "connected",              // connected | paused | waiting | stale | offline
+  "live": true,                       // true si connected ou paused
+  "source": { "url": "…", "reachable": true, "latencyMs": 17, "lastOkAgoS": 0, "lastError": null },
+  "game": { "name": "ETS2", "version": "1.22", "pluginVersion": "12", "connected": true,
+            "paused": false, "timeMinutes": 10250, "timeText": "02:50", "timeLabel": "Jour 8 · 02:50", "timeScale": 3 },
+  "position": { "x": -11802.23, "y": 37.83, "z": -1994.3, "heading": 0.9077, "headingDeg": 33.2 },   // ou null
+  "navigation": { "active": true, "distanceM": 125184, "etaSec": 8300, "speedLimitKph": null },      // ou null
+  "job": {                            // ou null
+    "active": true, "sourceCity": "Köln", "sourceCompany": "RT Log",
+    "destCity": "Duisburg", "destCompany": "Container port", "destX": -13801.66, "destZ": -6486.77, "destRadius": 1298,
+    "cargo": "Batteries de camion", "cargoId": "truck_batt_c", "cargoMassKg": 7261.8, "unitCount": 15,
+    "plannedDistanceKm": 126, "income": 1153, "market": "quick_job",
+    "deadlineMinutes": 10672, "deadlineLabel": "Jour 8 · 09:52",
+    "remainingInGameMin": 413, "remainingInGameLabel": "6 h 53", "late": false, "cargoDamagePct": 0.2
+  },
+  "truck": { "make": "DAF", "model": "XF", "licensePlate": "F TQ 33", "speedKph": 0, "gear": 1, "selectedGear": 0,
+             "forwardGears": 12, "rpm": 550, "rpmMax": 2200, "fuelL": 781.2, "fuelCapacityL": 1400, "fuelPct": 55.8,
+             "cruiseControlOn": false, "cruiseControlSpeedKph": null, "engineOn": true, "odometerKm": 443161.1 },
+  "trailerAttached": true,
+  "trailer": { "name": null, "brand": null, "licensePlate": "MA NW 517", "cargoDamagePct": 0.2 },    // ou null
+  "event": null                       // ou { id, type, at, revenue, distanceKm, cargoDamagePct, earnedXp, penalty }
+}
+```
+
+Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) ; tout champ sans valeur réelle est `null`.
+`headingDeg` est un cap boussole (0 = nord, sens horaire) dérivé du cap SDK en tours [0,1) anti-horaire.
+`destX/destZ` sont les coordonnées réelles du centre de la ville de destination (dataset ETS2 `Cities.json`), jamais une position inventée.
+
+## 5. Sécurité
+
+| Mesure | Implémentation |
+| --- | --- |
+| Limitation réseau | Refus (403) de toute requête ou WebSocket dont l'IP source n'est pas privée (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales). `ALLOW_PUBLIC=1` pour un accès derrière reverse proxy. |
+| Authentification | `ETS2_GPS_TOKEN` : obligatoire pour `/api/*` et `/ws` (comparaison à temps constant). Le jeton peut venir de `X-Gps-Token`, `Authorization: Bearer` ou `?token=` (l'application le retire ensuite de l'URL). |
+| CORS | Aucune entête `Access-Control-Allow-Origin` par défaut ; liste blanche via `ETS2_GPS_ORIGINS`. |
+| En-têtes | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`. |
+| HTTPS | TLS natif (`TLS_CERT`/`TLS_KEY`) ou reverse proxy Caddy/nginx ; obligatoire pour un accès distant. |
+| Surface d'exposition | Le serveur de télémétrie (31377) n'est jamais relayé tel quel ; le téléphone ne parle qu'au serveur compagnon. Pare-feu 31377 limité au sous-réseau local. |
+| Écritures | Seules mutations : `POST /api/ping` (sans effet) et `POST /api/autostart` (crée/supprime un fichier `.vbs` dans le dossier Démarrage de l'utilisateur). |
+
+## 6. Application web (PWA)
+
+- **Vanilla JS + Leaflet 1.9.4 local** (aucun build, aucune dépendance runtime côté navigateur).
+- **Carte** : `CRS.Simple`, tuiles 512 px `/tiles/{z}/{x}/{y}.png`, bornes du monde `[-512..0] × [0..512]`, marqueur camion SVG orienté, marqueur destination réel, étiquettes de villes (zoom ≥ 5).
+- **Mise en page** : priorité paysage (carte plein écran + blocs flottants : vitesse à gauche, navigation en bas à gauche, livraison/camion à droite, outils carte) ; en portrait, carte en haut (40 %) et panneaux empilés en bas. Adaptation aux petits écrans (`max-height: 470px`).
+- **Préférences d'affichage** (localStorage, par appareil) : panneaux livraison/camion, suivi camion, noms de villes, écran maintenu allumé.
+- **PWA** : `manifest.webmanifest` + `sw.js` (coque en cache, réseau seul pour `/api/*`, `/ws`, `/tiles/*`). Service worker, invite d'installation et Wake Lock ne s'activent qu'en contexte sécurisé (HTTPS/localhost).
+- **Page Paramètres** : interroge `/api/diag` toutes les 2 s, gère jeton, test `/api/ping`, préférences, `/api/autostart`, journal.
+
+## 7. Organisation du code
+
+| Fichier | Responsabilité |
+| --- | --- |
+| `server.js` | Configuration/env, journal, normalisation `buildState`, machine d'états, collecte 250 ms, WebSocket, sécurité, routes REST, tuiles, statiques, auto-relance du serveur de télémétrie, autostart Windows. |
+| `public/app.js` | Carte Leaflet, rendu DOM de `state`, WebSocket + repli REST, événements, préférences, plein écran, Wake Lock, jeton. |
+| `public/settings.js` | Diagnostic, test de communication, préférences, autostart, installation PWA, journal. |
+| `tools/trucksim/` | DLL du plugin (x64/x86) + `install-server.ps1` (installation du serveur de télémétrie officiel). |
+| `data/ets2/` | `Cities.json`, `TileMapInfo.json` (ETS2-map-toolkit). |
+
+## 8. Tests
+
+- Suite fonctionnelle et visuelle hors-ligne : faux serveur de télémétrie local au format TruckSim GPS + serveur compagnon de test + Chrome headless (CDP). Scénarios : jeu déconnecté, livraison active + conduite (mise à jour temps réel, marqueurs, orientation), pause, fin de livraison (toast + nettoyage), données figées, télémétrie injoignable, reconnexion automatique, page Paramètres, jeton d'accès, CORS, méthodes HTTP, WebSocket refusé/accepté. 114 vérifications.
+- Session réelle : ETS2 1.62.4.2 + plugin révision 17 + serveur de télémétrie 1.2.0 (états pause/connecté, mission réelle Köln → Duisburg, navigation, camion, remorque).

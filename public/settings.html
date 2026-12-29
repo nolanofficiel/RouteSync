@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1114">
+  <title>Paramètres · ETS2 GPS</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/settings.css">
+</head>
+<body class="settings-page">
+  <header class="set-top">
+    <a class="hbtn" href="/" aria-label="Retour au GPS" title="Retour au GPS">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <h1>PARAMÈTRES</h1>
+    <span id="set-status" class="status-chip"><span class="dot" aria-hidden="true"></span><span id="set-status-text">…</span></span>
+  </header>
+
+  <main class="set-main">
+    <!-- Installation automatique -->
+    <section class="card set-card" aria-labelledby="h-setup">
+      <div class="card-head"><span id="h-setup" class="card-kicker">INSTALLATION AUTOMATIQUE</span></div>
+      <p class="set-note">Un seul clic : trouve Euro Truck Simulator 2 sur le PC, copie le plugin dans le bon dossier du jeu, configure le serveur de télémétrie et le lance. Si Windows demande l'autorisation, cliquez « Oui ».</p>
+      <div class="set-row">
+        <button id="btn-setup" class="btn" type="button">Tout installer / réparer automatiquement</button>
+        <span id="setup-summary" class="set-dim"></span>
+      </div>
+      <ul id="setup-steps" class="setup-steps" hidden></ul>
+    </section>
+
+    <!-- Mise a jour automatique -->
+    <section class="card set-card" aria-labelledby="h-update">
+      <div class="card-head"><span id="h-update" class="card-kicker">MISE À JOUR AUTOMATIQUE</span></div>
+      <p class="set-note">Au démarrage, l'application vérifie sur GitHub s'il existe une version plus récente (par exemple v1.0.1). Si oui, elle la télécharge, vérifie le fichier, l'installe et redémarre toute seule.</p>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">Version installée</span><span class="v" id="upd-current">—</span></div>
+        <div class="kv"><span class="k">Dernière version en ligne</span><span class="v" id="upd-latest">—</span></div>
+        <div class="kv"><span class="k">État</span><span class="v" id="upd-status">—</span></div>
+        <div class="kv opt"><span class="k">Dernière vérification</span><span class="v" id="upd-last">—</span></div>
+      </div>
+      <div class="set-row">
+        <button id="btn-update-check" class="btn btn-small btn-ghost" type="button">Vérifier maintenant</button>
+        <button id="btn-update-apply" class="btn btn-small" type="button" hidden>Installer la mise à jour</button>
+      </div>
+      <p id="upd-message" class="set-dim"></p>
+    </section>
+
+    <!-- Connexion -->
+    <section class="card set-card" aria-labelledby="h-conn">
+      <div class="card-head"><span id="h-conn" class="card-kicker">CONNEXION AU JEU</span><span id="diag-updated" class="set-dim"></span></div>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">Euro Truck Simulator 2</span><span class="v" id="d-game">—</span></div>
+        <div class="kv"><span class="k">Version API télémétrie</span><span class="v" id="d-gamever">—</span></div>
+        <div class="kv"><span class="k">Plugin de télémétrie</span><span class="v" id="d-plugin">—</span></div>
+        <div class="kv"><span class="k">Serveur de télémétrie</span><span class="v" id="d-telem">—</span></div>
+        <div class="kv"><span class="k">Adresse du serveur de télémétrie</span><span class="v mono" id="d-telemurl">—</span></div>
+        <div class="kv"><span class="k">Dernière erreur</span><span class="v" id="d-err">Aucune</span></div>
+      </div>
+      <p class="set-note">Le serveur de télémétrie TruckSim GPS lit la mémoire partagée du plugin installé dans le jeu. Le serveur compagnon le relance automatiquement s'il s'arrête.</p>
+    </section>
+
+    <!-- Reseau / telephone -->
+    <section class="card set-card" aria-labelledby="h-net">
+      <div class="card-head"><span id="h-net" class="card-kicker">TÉLÉPHONE &amp; RÉSEAU LOCAL</span></div>
+      <p class="set-note">Ouvrez cette adresse dans le navigateur du téléphone (Chrome ou Firefox), sur le même Wi-Fi que le PC :</p>
+      <div id="urls" class="url-list"><span class="muted">Recherche de l'adresse du PC…</span></div>
+      <div class="set-row">
+        <button id="btn-ping" class="btn btn-small" type="button">Tester la communication</button>
+        <span id="ping-result" class="set-dim">Envoie une requête de test vers le serveur compagnon.</span>
+      </div>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">Port du serveur compagnon</span><span class="v" id="d-port">—</span></div>
+        <div class="kv"><span class="k">Protocole</span><span class="v" id="d-proto">—</span></div>
+        <div class="kv"><span class="k">Accès réseau</span><span class="v" id="d-lan">—</span></div>
+        <div class="kv"><span class="k">Jeton d'accès</span><span class="v" id="d-token">—</span></div>
+        <div class="kv"><span class="k">Appareils connectés en direct</span><span class="v" id="d-ws">—</span></div>
+      </div>
+    </section>
+
+    <!-- Affichage -->
+    <section class="card set-card" aria-labelledby="h-display">
+      <div class="card-head"><span id="h-display" class="card-kicker">AFFICHAGE (CET APPAREIL)</span></div>
+      <label class="set-toggle"><input type="checkbox" id="pref-showJob"><span><b>Panneau livraison</b><em>Cargaison, destination, échéance, récompense.</em></span></label>
+      <label class="set-toggle"><input type="checkbox" id="pref-showTruck"><span><b>Panneau camion</b><em>Marque, régime, carburant, régulateur, remorque.</em></span></label>
+      <label class="set-toggle"><input type="checkbox" id="pref-follow"><span><b>Suivre le camion</b><em>La carte reste centrée sur le véhicule.</em></span></label>
+      <label class="set-toggle"><input type="checkbox" id="pref-keepAwake"><span><b>Garder l'écran allumé</b><em>Navigateur compatible requis (HTTPS ou localhost).</em></span></label>
+      <label class="set-toggle"><input type="checkbox" id="pref-showCities"><span><b>Noms des villes</b><em>Étiquettes des villes ETS2 sur la carte.</em></span></label>
+      <div class="set-row">
+        <button id="btn-install" class="btn btn-small" type="button" hidden>Installer l'application (PWA)</button>
+        <span id="install-note" class="set-dim"></span>
+      </div>
+    </section>
+
+    <!-- Serveur compagnon -->
+    <section class="card set-card" aria-labelledby="h-server">
+      <div class="card-head"><span id="h-server" class="card-kicker">SERVEUR COMPAGNON</span></div>
+      <label class="set-toggle"><input type="checkbox" id="pref-autostart"><span><b>Démarrer automatiquement avec Windows</b><em>Lance le serveur compagnon (et la télémétrie) à l'ouverture de session.</em></span></label>
+      <p id="autostart-msg" class="set-note"></p>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">Version</span><span class="v" id="d-version">—</span></div>
+        <div class="kv"><span class="k">Serveur de télémétrie installé</span><span class="v" id="d-exe">—</span></div>
+        <div class="kv"><span class="k">Démarrage auto télémétrie</span><span class="v" id="d-telemauto">—</span></div>
+        <div class="kv"><span class="k">Durée de fonctionnement</span><span class="v" id="d-uptime">—</span></div>
+      </div>
+    </section>
+
+    <!-- Journal -->
+    <section class="card set-card" aria-labelledby="h-logs">
+      <div class="card-head">
+        <span id="h-logs" class="card-kicker">JOURNAL TECHNIQUE</span>
+        <button id="btn-refresh" class="btn btn-small btn-ghost" type="button">Actualiser</button>
+      </div>
+      <pre id="logs" class="logs">Chargement…</pre>
+    </section>
+
+    <div id="token-box" class="card set-card" hidden>
+      <div class="card-head"><span class="card-kicker">JETON D'ACCÈS REQUIS</span></div>
+      <p class="set-note">Ce serveur est protégé par un jeton (<code>ETS2_GPS_TOKEN</code>).</p>
+      <form id="token-form" class="set-row">
+        <input id="token-input" class="input set-input" type="password" placeholder="Jeton d'accès" required>
+        <button class="btn btn-small" type="submit">Valider</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="/settings.js"></script>
+</body>
+</html>

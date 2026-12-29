@@ -1,0 +1,15 @@
+{
+  "name": "ets2-gps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GPS compagnon web pour Euro Truck Simulator 2 — donnees 100 % reelles (plugin + serveur de telemetrie + PWA)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-release.ps1",
+    "release": "node tools/publish-release.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

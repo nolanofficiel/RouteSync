@@ -1,0 +1,814 @@
+/* ==========================================================================
+   ETS2 GPS — interface de navigation poids lourd (sombre, anthracite)
+   Priorite : smartphone en paysage, utilisable en portrait.
+   ========================================================================== */
+
+:root {
+  --bg: #0b0e11;
+  --panel: rgba(17, 21, 25, 0.93);
+  --panel-solid: #12161a;
+  --panel-2: rgba(26, 32, 38, 0.92);
+  --line: #252d35;
+  --line-2: #34404b;
+  --txt: #f2f5f8;
+  --muted: #95a2af;
+  --dim: #64717e;
+  --amber: #ffb100;
+  --amber-2: #ffc83d;
+  --green: #2ecc71;
+  --red: #e5484d;
+  --orange: #ff9a1f;
+  --blue: #44a8ff;
+  --radius: 14px;
+  --radius-s: 9px;
+  --font: "Segoe UI", "Inter", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.3;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font-family: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+strong, b, .speed-val, .metric-val, .clock-val { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+[hidden] { display: none !important; }
+
+.micro {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ===================== Carte ===================== */
+
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #0a0d10;
+}
+
+.map-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(6, 8, 10, 0.72) 0%, rgba(6, 8, 10, 0) 15%, rgba(6, 8, 10, 0) 72%, rgba(6, 8, 10, 0.62) 100%);
+}
+
+.leaflet-container {
+  background: #0a0d10;
+  font-family: var(--font);
+  outline: none;
+}
+.leaflet-tile-pane { filter: saturate(0.92) brightness(0.94) contrast(1.03); }
+.leaflet-control-attribution { display: none; }
+
+/* Marqueur camion */
+.truck-marker { background: none; border: none; }
+.truck-marker .truck-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.12s linear, opacity 0.2s;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+.truck-marker .truck-icon svg { display: block; }
+body[data-status="paused"] .truck-marker .truck-icon { opacity: 0.72; }
+
+/* Marqueur destination (issue d'une vraie livraison) */
+.dest-marker { background: none; border: none; }
+.dest-marker .dest-pin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 5px;
+  background: var(--amber);
+  color: #1b1300;
+  border: 2px solid #1b1300;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -100%);
+  margin-top: -10px;
+}
+.dest-marker .dest-pin svg { flex: none; }
+
+/* Etiquettes de villes */
+.leaflet-tooltip.city-label {
+  background: rgba(10, 13, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cfd8e0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.leaflet-tooltip.city-label::before { display: none; }
+
+/* ===================== Barre superieure ===================== */
+
+.hud-top {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left));
+  pointer-events: none;
+}
+.hud-top > * { pointer-events: auto; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px 6px 7px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+}
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--amber);
+  color: #1b1300;
+  border-radius: 50%;
+}
+.brand-name { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+.brand-name b { color: var(--txt); font-weight: 800; }
+
+.status-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+.status-chip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06); }
+body[data-status="connected"] .status-chip { border-color: rgba(46, 204, 113, 0.45); color: #9ff0c2; }
+body[data-status="connected"] .status-chip .dot { background: var(--green); box-shadow: 0 0 8px rgba(46, 204, 113, 0.8); }
+body[data-status="paused"] .status-chip { border-color: rgba(255, 154, 31, 0.5); color: #ffd09a; }
+body[data-status="paused"] .status-chip .dot { background: var(--orange); box-shadow: 0 0 8px rgba(255, 154, 31, 0.7); }
+body[data-status="waiting"] .status-chip,
+body[data-status="offline"] .status-chip,
+body[data-status="stale"] .status-chip { border-color: rgba(229, 72, 77, 0.45); color: #ffb3b5; }
+body[data-status="waiting"] .status-chip .dot,
+body[data-status="offline"] .status-chip .dot,
+body[data-status="stale"] .status-chip .dot { background: var(--red); }
+
+.game-clock {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 6px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+.clock-val { font-size: 14px; font-weight: 800; letter-spacing: 0.03em; }
+
+.hud-actions { display: flex; gap: 6px; }
+.game-clock:not([hidden]) + .hud-actions { margin-left: 0; }
+.hud-actions:first-of-type { margin-left: auto; }
+.game-clock[hidden] + .hud-actions { margin-left: auto; }
+
+.hbtn {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--txt);
+  backdrop-filter: blur(8px);
+  transition: background 0.15s, border-color 0.15s;
+}
+.hbtn:hover, .hbtn:focus-visible { background: var(--panel-2); border-color: var(--line-2); outline: none; }
+.hbtn.is-active { border-color: var(--amber); color: var(--amber-2); }
+
+/* ===================== Bloc vitesse ===================== */
+
+.speed-cluster {
+  position: absolute;
+  z-index: 15;
+  top: calc(58px + var(--safe-top));
+  left: calc(14px + var(--safe-left));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.speed-main { display: flex; align-items: baseline; gap: 6px; min-width: 108px; }
+.speed-val { font-size: 58px; font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; }
+.speed-unit { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+.speed-side { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+
+.limit-sign {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #111;
+  border-radius: 50%;
+  border: 6px solid #e0242b;
+  font-size: 19px;
+  font-weight: 800;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.5);
+}
+.limit-sign.na { background: rgba(255, 255, 255, 0.08); color: var(--dim); border-color: rgba(255, 255, 255, 0.16); box-shadow: none; }
+
+.gear-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 9px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  min-width: 46px;
+}
+.gear-box strong { font-size: 17px; font-weight: 800; line-height: 1.1; }
+
+.cc-chip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(46, 204, 113, 0.13);
+  border: 1px solid rgba(46, 204, 113, 0.4);
+  color: #9ff0c2;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.cc-chip b { color: #fff; }
+
+/* ===================== Outils carte ===================== */
+
+.map-tools {
+  position: absolute;
+  z-index: 15;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(16px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tool {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--txt);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.tool:hover, .tool:focus-visible { background: var(--panel-2); border-color: var(--line-2); outline: none; }
+.tool.is-on { border-color: var(--amber); color: var(--amber-2); }
+
+/* ===================== Bandeau pause ===================== */
+
+.pause-banner {
+  position: absolute;
+  z-index: 16;
+  top: calc(58px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgba(46, 28, 6, 0.92);
+  border: 1px solid rgba(255, 154, 31, 0.55);
+  border-radius: 12px;
+  color: #ffcf96;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+.pause-banner strong { display: block; font-size: 12px; letter-spacing: 0.09em; }
+.pause-banner span { display: block; font-size: 11px; color: #e3b47c; }
+
+/* ===================== Cartes ===================== */
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 11px 13px 12px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.card-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  border: 1px solid var(--line-2);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge-live { background: rgba(46, 204, 113, 0.14); border-color: rgba(46, 204, 113, 0.45); color: #9ff0c2; }
+.badge-off { background: rgba(255, 255, 255, 0.04); }
+.badge-warn { background: rgba(255, 154, 31, 0.14); border-color: rgba(255, 154, 31, 0.45); color: #ffcf96; }
+
+/* --- Panneau navigation --- */
+
+.panels {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+.panels > * { pointer-events: auto; }
+
+.nav-card {
+  position: absolute;
+  left: calc(14px + var(--safe-left));
+  bottom: calc(16px + var(--safe-bottom));
+  width: 348px;
+  max-width: calc(100vw - 28px);
+}
+.nav-route { display: flex; flex-direction: column; gap: 9px; }
+.nav-dest { display: flex; flex-direction: column; gap: 1px; }
+.nav-dest-city { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-dest-company { font-size: 12.5px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  min-width: 0;
+}
+.metric-val { font-size: 21px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-instr {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px dashed var(--line-2);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.nav-instr svg { flex: none; opacity: 0.75; }
+
+.nav-noroute { display: flex; flex-direction: column; gap: 3px; padding: 4px 0 2px; }
+.nav-noroute strong { font-size: 17px; font-weight: 700; color: var(--txt); }
+.nav-noroute .muted { font-size: 12px; }
+
+/* --- Colonne droite : livraison + camion --- */
+
+.side-col {
+  position: absolute;
+  right: calc(14px + var(--safe-right));
+  top: calc(58px + var(--safe-top));
+  bottom: calc(16px + var(--safe-bottom));
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.side-col::-webkit-scrollbar { display: none; }
+.side-col > * { pointer-events: auto; flex: none; }
+
+/* --- Livraison --- */
+
+.job-cargo { display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px; }
+.job-cargo strong { font-size: 17px; font-weight: 800; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-route { font-size: 12px; font-weight: 600; color: var(--amber-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.kv-grid { display: flex; flex-direction: column; min-width: 0; }
+.kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4.5px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  font-size: 12.5px;
+  min-width: 0;
+}
+.kv .k { color: var(--muted); white-space: nowrap; flex: 0 0 auto; }
+.kv .v { font-weight: 700; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kv .v.na { color: var(--dim); font-weight: 600; }
+.kv .v.warn { color: #ffb84d; }
+.kv .v.late { color: #ff8a8d; }
+
+.job-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 12px 6px 10px;
+  color: var(--dim);
+}
+.job-empty strong { color: var(--txt); font-size: 15px; font-weight: 700; }
+.job-empty .muted { font-size: 11.5px; line-height: 1.35; }
+
+/* --- Camion --- */
+
+.truck-name-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.truck-name-row strong { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.truck-plate { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.05em; white-space: nowrap; }
+.chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.chip-neutral { background: rgba(255, 255, 255, 0.06); color: var(--muted); border: 1px solid var(--line); }
+.chip-on { background: rgba(46, 204, 113, 0.13); color: #9ff0c2; border: 1px solid rgba(46, 204, 113, 0.4); }
+.chip-off { background: rgba(229, 72, 77, 0.12); color: #ffb3b5; border: 1px solid rgba(229, 72, 77, 0.35); }
+
+.fuel-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.fuel-bar {
+  flex: 1;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.fuel-bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--amber);
+  border-radius: 999px;
+  transition: width 0.3s;
+}
+.fuel-bar.low span { background: var(--red); }
+.fuel-text { font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+
+.truck-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.mini-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.mini-stat strong { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-stat .micro { font-size: 8.5px; letter-spacing: 0.06em; }
+.truck-extra { margin-top: 6px; font-size: 11px; color: var(--muted); }
+
+/* --- Preferences d'affichage --- */
+body.hide-job #job-card { display: none; }
+body.hide-truck #truck-card { display: none; }
+body.panels-hidden .nav-card,
+body.panels-hidden .side-col { display: none; }
+
+/* ===================== Attribution ===================== */
+
+.attrib {
+  position: absolute;
+  z-index: 5;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.34);
+  white-space: nowrap;
+  pointer-events: none;
+  letter-spacing: 0.02em;
+}
+
+/* ===================== Superposition etats ===================== */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 10, 13, 0.78);
+  backdrop-filter: blur(10px);
+}
+.overlay-card {
+  width: min(430px, 100%);
+  background: var(--panel-solid);
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  padding: 26px 24px 20px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.overlay-icon {
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(229, 72, 77, 0.12);
+  border: 1px solid rgba(229, 72, 77, 0.4);
+  color: #ff8a8d;
+}
+.overlay-card h1 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+}
+.overlay-card p { margin: 0 0 8px; color: var(--txt); font-size: 14px; }
+.overlay-card .overlay-hint { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-bottom: 16px; }
+.overlay-actions { display: flex; justify-content: center; gap: 9px; flex-wrap: wrap; }
+.overlay-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--dim);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+}
+.spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-top-color: var(--amber);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: var(--amber);
+  color: #1b1300;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: filter 0.15s, background 0.15s;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn-ghost { background: rgba(255, 255, 255, 0.06); border-color: var(--line-2); color: var(--txt); }
+.btn-small { padding: 7px 12px; font-size: 12px; border-radius: 9px; }
+
+.token-card { text-align: left; }
+.token-card h1 { font-size: 17px; }
+.token-card p { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+.token-card code { color: var(--amber-2); font-size: 12px; }
+.input {
+  width: 100%;
+  padding: 11px 12px;
+  margin-bottom: 14px;
+  background: #0c1013;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  color: var(--txt);
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+}
+.input:focus { border-color: var(--amber); }
+
+/* ===================== Installation automatique (resultats) ===================== */
+
+.setup-result, .setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.setup-result .step, .setup-steps .step {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.setup-result .step.ok, .setup-steps .step.ok { color: #9ff0c2; border-color: rgba(46, 204, 113, 0.35); background: rgba(46, 204, 113, 0.08); }
+.setup-result .step.ko, .setup-steps .step.ko { color: #ffb3b5; border-color: rgba(229, 72, 77, 0.4); background: rgba(229, 72, 77, 0.08); }
+
+/* ===================== Toast ===================== */
+
+.toast {
+  position: absolute;
+  z-index: 45;
+  top: calc(62px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 11px 16px;
+  background: #1a2026;
+  border: 1px solid var(--amber);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  animation: toast-in 0.25s ease-out;
+}
+.toast b { color: var(--amber-2); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ===================== Adaptations ecrans ===================== */
+
+/* Paysage smartphone (hauteur faible) */
+@media (orientation: landscape) and (max-height: 470px) {
+  .hud-top { padding-top: calc(5px + var(--safe-top)); padding-bottom: 5px; }
+  .hbtn { width: 34px; height: 34px; border-radius: 9px; }
+  .brand-name { display: none; }
+  .brand { padding: 4px 5px; }
+  .speed-cluster { top: calc(46px + var(--safe-top)); padding: 7px 10px; gap: 6px 9px; }
+  .speed-main { min-width: 86px; }
+  .speed-val { font-size: 44px; }
+  .limit-sign { width: 42px; height: 42px; border-width: 5px; font-size: 15px; }
+  .gear-box strong { font-size: 14px; }
+  .side-col { top: calc(46px + var(--safe-top)); width: 270px; gap: 7px; }
+  .map-tools { right: calc(14px + var(--safe-right) + 278px); bottom: calc(12px + var(--safe-bottom)); }
+  body.panels-hidden .map-tools { right: calc(14px + var(--safe-right)); }
+  .kv.opt { display: none; }
+  .card { padding: 8px 10px 9px; border-radius: 12px; }
+  .nav-card { width: 300px; padding: 8px 11px 9px; }
+  .nav-dest-city { font-size: 19px; }
+  .metric-val { font-size: 17px; }
+  .nav-instr { font-size: 10px; padding: 4px 6px; }
+  .mini-stat strong { font-size: 11px; }
+  .kv { padding: 3.5px 0; font-size: 11.5px; }
+  .job-cargo strong { font-size: 15px; }
+  .truck-name-row { margin-bottom: 5px; }
+  .truck-name-row strong { font-size: 13.5px; }
+  .fuel-row { margin-bottom: 5px; }
+  .pause-banner { top: calc(46px + var(--safe-top)); padding: 6px 12px; }
+  .toast { top: calc(48px + var(--safe-top)); }
+  .attrib { display: none; }
+}
+
+/* Portrait (telephone vertical) : carte en haut, panneaux empiles en bas */
+@media (orientation: portrait) {
+  .map {
+    height: 40%;
+    bottom: auto;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .map-vignette { background: linear-gradient(180deg, rgba(6, 8, 10, 0.72) 0%, rgba(6, 8, 10, 0) 22%, rgba(6, 8, 10, 0) 78%, rgba(6, 8, 10, 0.45) 100%); }
+  .game-clock { display: none; }
+  .hud-actions { margin-left: auto; }
+  .speed-cluster { top: calc(54px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 7px 10px; }
+  .speed-val { font-size: 42px; }
+  .speed-main { min-width: 84px; }
+  .limit-sign { width: 40px; height: 40px; border-width: 5px; font-size: 14px; }
+  .gear-box strong { font-size: 14px; }
+  .map-tools { top: calc(54px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); }
+  .tool { width: 38px; height: 38px; font-size: 19px; }
+  .pause-banner { top: auto; bottom: calc(60% + 8px); padding: 6px 12px; }
+  .pause-banner span { display: none; }
+  .toast { top: calc(104px + var(--safe-top)); }
+
+  .panels {
+    top: 40%;
+    bottom: 0;
+    inset: 40% 0 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
+    overflow-y: auto;
+    background: var(--bg);
+    pointer-events: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nav-card {
+    position: static;
+    width: auto;
+    max-width: none;
+    flex: none;
+  }
+  .side-col {
+    position: static;
+    width: auto;
+    overflow: visible;
+    flex: none;
+    pointer-events: auto;
+  }
+  .attrib { display: none; }
+  .nav-dest-city { font-size: 21px; }
+}
+
+/* Tres petits ecrans paysage : masquer le detail camion secondaire */
+@media (orientation: landscape) and (max-height: 360px) {
+  .nav-instr { display: none; }
+  .truck-grid .mini-stat:nth-child(n+5) { display: none; }
+}
