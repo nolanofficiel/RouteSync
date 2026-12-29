@@ -742,6 +742,52 @@ body.panels-hidden .side-col { display: none; }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ===================== Barre du bas (telephone portrait) ===================== */
+
+.phone-bar {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(10px + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 20px - var(--safe-left) - var(--safe-right)));
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  background: rgba(12, 15, 18, 0.97);
+  border: 1px solid var(--line-2);
+  border-radius: 22px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.phone-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.phone-dest {
+  font-size: 11.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--amber-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.phone-time {
+  font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.phone-bar:not(.is-active) .phone-time { font-size: 20px; color: var(--muted); }
+.phone-sub {
+  font-size: 12px; font-weight: 600; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.phone-more {
+  flex: none; width: 46px; height: 46px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line-2); color: var(--txt);
+}
+.phone-bar:active .phone-more { background: rgba(255, 255, 255, 0.14); }
+
+/* En-tete de la feuille "Details" : visible seulement sur telephone en portrait. */
+.sheet-head { display: none; }
+
 /* ===================== Adaptations ecrans ===================== */
 
 /* Paysage smartphone (hauteur faible) */
@@ -776,40 +822,91 @@ body.panels-hidden .side-col { display: none; }
   .attrib { display: none; }
 }
 
-/* Portrait (telephone vertical) : carte en haut, panneaux empiles en bas */
+/* Portrait (telephone vertical) : interface allegee facon GPS de telephone.
+   Carte plein ecran, une petite pastille vitesse, une barre de resume en bas ;
+   les panneaux complets s'ouvrent dans une feuille "Details" en touchant la barre. */
 @media (orientation: portrait) {
-  .map {
-    height: 40%;
-    bottom: auto;
-    border-bottom: 1px solid var(--line-2);
-  }
-  .map-vignette { background: linear-gradient(180deg, rgba(6, 8, 10, 0.72) 0%, rgba(6, 8, 10, 0) 22%, rgba(6, 8, 10, 0) 78%, rgba(6, 8, 10, 0.45) 100%); }
-  .game-clock { display: none; }
-  .hud-actions { margin-left: auto; }
-  .speed-cluster { top: calc(54px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 7px 10px; }
-  .speed-val { font-size: 42px; }
-  .speed-main { min-width: 84px; }
-  .limit-sign { width: 40px; height: 40px; border-width: 5px; font-size: 14px; }
-  .gear-box strong { font-size: 14px; }
-  .map-tools { top: calc(54px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); }
-  .map-legend { top: calc(162px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 4px 7px; font-size: 9.5px; gap: 3px; }
-  .tool { width: 38px; height: 38px; font-size: 19px; }
-  .pause-banner { top: auto; bottom: calc(60% + 8px); padding: 6px 12px; }
-  .pause-banner span { display: none; }
-  .toast { top: calc(104px + var(--safe-top)); }
+  .phone-bar { display: flex; }
+  body.sheet-open .phone-bar { visibility: hidden; }
 
+  .map { height: auto; inset: 0; border-bottom: none; }
+  .map-vignette { background: linear-gradient(180deg, rgba(6, 8, 10, 0.55) 0%, rgba(6, 8, 10, 0) 14%, rgba(6, 8, 10, 0) 68%, rgba(6, 8, 10, 0.5) 100%); }
+  .brand { display: none; }
+  .game-clock { display: none; }
+  .hud-top { padding-top: calc(8px + var(--safe-top)); padding-bottom: 6px; }
+  .hud-actions { margin-left: auto; gap: 6px; }
+  #btn-panels { display: none; }
+  .hbtn { width: 36px; height: 36px; border-radius: 50%; }
+  .status-chip { font-size: 10.5px; padding: 5px 10px; }
+
+  /* Vitesse : petite pastille en bas a gauche, au-dessus du resume */
+  .speed-cluster {
+    top: auto;
+    bottom: calc(104px + var(--safe-bottom));
+    left: calc(10px + var(--safe-left));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+  }
+  .speed-main { min-width: 0; gap: 4px; }
+  .speed-val { font-size: 26px; line-height: 1; }
+  .speed-unit { font-size: 10px; }
+  .limit-sign { width: 34px; height: 34px; border-width: 4px; font-size: 12px; }
+  .gear-box, .cc-chip { display: none !important; }
+
+  /* Outils carte : boutons ronds a droite, sous les actions du haut */
+  .map-tools { top: calc(52px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); gap: 5px; }
+  .tool { width: 40px; height: 40px; font-size: 20px; border-radius: 50%; }
+
+  .map-legend { top: calc(52px + var(--safe-top)); left: calc(10px + var(--safe-left)); padding: 4px 8px; font-size: 9.5px; gap: 3px; }
+
+  .pause-banner { top: auto; bottom: calc(166px + var(--safe-bottom)); padding: 6px 12px; }
+  .pause-banner span { display: none; }
+  .toast { top: calc(100px + var(--safe-top)); }
+  .attrib { display: none; }
+
+  /* Feuille "Details" : les panneaux complets, caches tant qu'on ne touche pas la barre du bas */
   .panels {
-    top: 40%;
-    bottom: 0;
-    inset: 40% 0 0 0;
+    position: absolute;
+    inset: 64px 0 0 0;
+    z-index: 34;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
+    padding: 0 calc(12px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(12px + var(--safe-left));
     overflow-y: auto;
     background: var(--bg);
+    border-top: 1px solid var(--line-2);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
+    transform: translateY(103%);
+    visibility: hidden;
+    transition: transform 0.28s ease, visibility 0.28s;
+  }
+  body.sheet-open .panels { transform: translateY(0); visibility: visible; }
+  .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 8px;
+    background: var(--bg);
+  }
+  .sheet-close {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--line-2);
+    color: var(--txt);
   }
   .nav-card {
     position: static;
@@ -824,7 +921,6 @@ body.panels-hidden .side-col { display: none; }
     flex: none;
     pointer-events: auto;
   }
-  .attrib { display: none; }
   .nav-dest-city { font-size: 21px; }
 }
 

@@ -452,6 +452,7 @@
     renderSpeed(s);
     renderNav(s);
     renderJob(s);
+    renderPhoneBar(s);
     renderTruck(s);
     renderOverlay(s);
     updateTruckMarker(s);
@@ -555,6 +556,38 @@
     setVal($('job-damage'), job.cargoDamagePct != null ? `${nf1.format(job.cargoDamagePct)} %` : null, 'Indisponible');
     const source = [job.sourceCompany, job.sourceCity].filter(Boolean).join(' · ');
     setVal($('job-source'), source || null, 'Indisponible');
+  }
+
+  // Resume affiche dans la barre du bas sur telephone (portrait) : donnees reelles uniquement.
+  function renderPhoneBar(s) {
+    const bar = $('phone-bar');
+    if (!bar) return;
+    const status = STATUS_META[s.status] ? s.status : 'offline';
+    const live = s.live;
+    const job = live && s.job && s.job.active ? s.job : null;
+    const nav = live ? s.navigation : null;
+    const active = Boolean(job && nav && nav.active);
+    const destEl = $('phone-dest');
+    const timeEl = $('phone-time');
+    const subEl = $('phone-sub');
+    bar.classList.toggle('is-active', active);
+    if (!active) {
+      destEl.textContent = job && job.destCity ? `→ ${job.destCity}` : 'Aucune livraison en cours';
+      timeEl.textContent = '--';
+      subEl.textContent = job ? `Itinéraire indisponible · ${STATUS_META[status].chip}` : STATUS_META[status].chip;
+      return;
+    }
+    destEl.textContent = job.destCity ? `→ ${job.destCity}` : 'Livraison en cours';
+    timeEl.textContent = formatDuration(nav.etaSec) || '--';
+    const parts = [];
+    const dist = formatDistance(nav.distanceM);
+    if (dist) parts.push(dist);
+    if (nav.etaSec != null && s.game && s.game.timeMinutes != null) {
+      // Heure d'arrivee estimee = heure du jeu + temps de trajet restant estime par le jeu.
+      const total = (((Math.round(s.game.timeMinutes) + Math.round(nav.etaSec / 60)) % 1440) + 1440) % 1440;
+      parts.push(`arrivée ~${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`);
+    }
+    subEl.textContent = parts.length ? parts.join(' · ') : 'Distance indisponible';
   }
 
   function renderTruck(s) {
@@ -761,6 +794,10 @@
   });
 
   /* ===================== Commandes de l'interface ===================== */
+
+  // Telephone (portrait) : la barre du bas ouvre la feuille "Details", le bouton X la referme.
+  $('phone-bar').addEventListener('click', () => document.body.classList.add('sheet-open'));
+  $('sheet-close').addEventListener('click', () => document.body.classList.remove('sheet-open'));
 
   $('zoom-in').addEventListener('click', () => map && map.zoomIn());
   $('zoom-out').addEventListener('click', () => map && map.zoomOut());

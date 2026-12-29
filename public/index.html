@@ -97,6 +97,14 @@
 
     <!-- Panneaux : navigation, livraison, camion -->
     <div id="panels" class="panels">
+      <!-- En-tete de la feuille "Details" (telephone en portrait uniquement) -->
+      <div class="sheet-head">
+        <span class="card-kicker">DÉTAILS</span>
+        <button id="sheet-close" class="sheet-close" type="button" aria-label="Fermer les détails" title="Fermer">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
       <section id="nav-card" class="card nav-card" aria-label="Navigation">
         <div class="card-head">
           <span class="card-kicker">NAVIGATION</span>
@@ -192,6 +200,18 @@
     </div>
 
     <div class="attrib">Carte ETS2 © SCS Software · tuiles ETS2-map-toolkit (TsMap) · réseau routier TruckNav-Maps · Leaflet</div>
+
+    <!-- Barre du bas (telephone en portrait) : resume de la livraison, toucher = details -->
+    <button id="phone-bar" class="phone-bar" type="button" aria-label="Ouvrir les détails de la livraison">
+      <span class="phone-info">
+        <span class="phone-dest" id="phone-dest">Aucune livraison</span>
+        <strong class="phone-time" id="phone-time">--</strong>
+        <span class="phone-sub" id="phone-sub">—</span>
+      </span>
+      <span class="phone-more" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+    </button>
 
     <!-- Superposition etats non connectes -->
     <div id="overlay" class="overlay" hidden>

@@ -119,6 +119,8 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 | États | `JEU DÉCONNECTÉ` (jeu fermé / plugin inactif), `JEU EN PAUSE` (bandeau, données figées réelles), `DONNÉES INDISPONIBLES` (jeu figé ou serveur de télémétrie injoignable), reconnexion automatique. |
 | Événements | Toast réel à la fin d'une livraison (revenu, distance, dommages) ou annulation (pénalité), puis les anciennes données disparaissent. |
 
+**Sur téléphone en portrait**, l'écran est allégé : la carte occupe tout l'écran, une pastille indique la vitesse et la limitation, et une barre en bas résume la livraison (destination, temps restant estimé, distance restante, heure d'arrivée estimée = heure du jeu + temps estimé par le jeu). Touchez cette barre pour ouvrir la feuille **Détails** (navigation, livraison, camion) ; la croix la referme. En paysage, l'affichage compact précédent reste utilisé.
+
 **Limites honnêtes du SDK SCS** (voir [docs/AUDIT.md](docs/AUDIT.md)) : pas d'instruction de virage, pas de polyligne
 d'itinéraire fournie par le jeu, pas de nom du modèle de remorque via le plugin actuel. Le tracé bleu est donc **calculé**
 sur le réseau routier ETS2 (routes et géométrie réelles du jeu, données `TruckNav-Maps`) : il suit les routes mais peut
