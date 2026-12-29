@@ -89,22 +89,31 @@
         <div class="kv"><span class="k">Jeton d'accès</span><span class="v" id="d-token">—</span></div>
         <div class="kv"><span class="k">Appareils connectés en direct</span><span class="v" id="d-ws">—</span></div>
       </div>
-      <div class="card-head" style="margin-top:14px"><span class="card-kicker">INSTALLER SUR LE TÉLÉPHONE (CHROME)</span></div>
-      <p class="set-note">Pour « Installer l'application » dans Chrome (et le mode plein écran), le téléphone a besoin d'une adresse <b>HTTPS</b>. RouteSync la prépare automatiquement avec Tailscale (Funnel) : un seul clic, puis ouvre l'adresse HTTPS sur le téléphone.</p>
+      <div class="card-head" style="margin-top:14px"><span class="card-kicker">ACCÈS DEPUIS INTERNET &amp; INSTALLER SUR LE TÉLÉPHONE (CHROME)</span></div>
+      <p class="set-note">Le tunnel <b>ngrok</b> donne une adresse <b>HTTPS</b> accessible depuis Internet (4G/5G, autre Wi-Fi) <b>sans redirection de port sur la box</b>, et permet « Installer l'application » dans Chrome. Créez un compte ngrok gratuit (<a href="https://dashboard.ngrok.com/signup" target="_blank" rel="noopener noreferrer">dashboard.ngrok.com/signup</a>), copiez votre authtoken (<a href="https://dashboard.ngrok.com/get-started/your-authtoken" target="_blank" rel="noopener noreferrer">get-started/your-authtoken</a>), collez-le ci-dessous puis cliquez « Démarrer le tunnel ngrok ». Domaine statique gratuit facultatif (rubrique Domains de ngrok) pour garder toujours le même lien.</p>
       <div class="kv-grid">
-        <div class="kv"><span class="k">Installation Chrome (HTTPS)</span><span class="v" id="d-https">—</span></div>
+        <div class="kv"><span class="k">Tunnel ngrok</span><span class="v" id="d-https">—</span></div>
         <div class="kv"><span class="k">Adresse HTTPS à ouvrir sur le téléphone</span><span class="v mono" id="d-httpsurl">—</span></div>
       </div>
       <div class="set-row">
-        <button id="btn-https" class="btn btn-small" type="button">Configurer HTTPS (Tailscale)</button>
-        <span id="https-msg" class="set-dim">Ouvre l'adresse HTTPS nécessaire à « Installer l'application » dans Chrome.</span>
+        <label class="set-dim" for="ngrok-token">Authtoken ngrok</label>
+        <input id="ngrok-token" class="input" type="password" autocomplete="off" placeholder="Collez ici votre authtoken ngrok" style="min-width:260px">
+      </div>
+      <div class="set-row">
+        <label class="set-dim" for="ngrok-domain">Domaine statique (optionnel)</label>
+        <input id="ngrok-domain" class="input" type="text" autocomplete="off" placeholder="ex. mon-gps.ngrok-free.app" style="min-width:260px">
+      </div>
+      <div class="set-row">
+        <button id="btn-https" class="btn btn-small" type="button">Démarrer le tunnel ngrok</button>
+        <button id="btn-https-stop" class="btn btn-small btn-ghost" type="button">Arrêter le tunnel</button>
+        <span id="https-msg" class="set-dim">Le tunnel s'active avec votre authtoken ngrok.</span>
       </div>
     </section>
 
     <!-- Acces depuis Internet (IP de la box) -->
     <section class="card set-card" aria-labelledby="h-public">
       <div class="card-head"><span id="h-public" class="card-kicker">ACCÈS DEPUIS INTERNET (IP DE LA BOX)</span></div>
-      <p class="set-note"><b>Méthode simple, sans redirection de box :</b> l'adresse HTTPS Tailscale (section « Installer sur le téléphone (Chrome) » ci-dessus) fonctionne depuis Internet en 4G/5G ou sur n'importe quel Wi-Fi. Pour passer par l'IP publique de la box (méthode ci-dessous) : activez l'accès, puis créez une <b>redirection de port</b> sur votre box (TCP, port externe → port 2000 de ce PC). Un jeton d'accès est alors obligatoire ; l'adresse affichée le contient déjà. Si l'IP publique change (redémarrage de la box), cliquez « Actualiser l'IP publique ».</p>
+      <p class="set-note"><b>Méthode simple, sans redirection de box :</b> l'adresse HTTPS du tunnel ngrok (section « Accès depuis Internet &amp; Installer sur le téléphone (Chrome) » ci-dessus) fonctionne depuis Internet en 4G/5G ou sur n'importe quel Wi-Fi. Pour passer par l'IP publique de la box (méthode ci-dessous) : activez l'accès, puis créez une <b>redirection de port</b> sur votre box (TCP, port externe → port 2000 de ce PC). Un jeton d'accès est alors obligatoire ; l'adresse affichée le contient déjà. Si l'IP publique change (redémarrage de la box), cliquez « Actualiser l'IP publique ».</p>
       <label class="set-toggle"><input type="checkbox" id="pref-public"><span><b>Autoriser l'accès depuis Internet</b><em>Le serveur accepte les connexions venant de l'IP publique de la box (redirection de port), avec jeton obligatoire.</em></span></label>
       <div id="public-box" hidden>
         <div class="kv-grid">
