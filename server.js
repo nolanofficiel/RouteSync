@@ -180,6 +180,72 @@ const asNumber = (value) => {
 const asText = (value) => (typeof value === 'string' ? value.trim() : '');
 const round = (n, d = 1) => (n === null ? null : Math.round(n * 10 ** d) / 10 ** d);
 
+/* ===================== Entrepots ETS2 (point de livraison reel) ===================== */
+
+// La telemetrie ne donne que la ville et l'entreprise de destination
+// (destinationCityId / destinationCompanyId), jamais de coordonnees. Ce fichier
+// contient la position reelle de chaque entrepot (entreprise) du jeu, en
+// coordonnees "geo" Mercator (meme repere que le reseau routier de roads.js).
+// Source : donnees de carte TruckNav-Maps (map-data/search.json, projet
+// Rares-Muntean/TruckNav-Maps), extraites dans data/ets2/Companies.json.
+// Chaque position convertie tombe sur un carrefour du reseau routier ETS2
+// (verifie : distance 0 a quelques unites).
+const MAP_MERCATOR_R = 300000;
+
+function geoPointToGame(lonDeg, latDeg) {
+  const x = (lonDeg * Math.PI / 180) * MAP_MERCATOR_R;
+  const yMerc = Math.log(Math.tan(((latDeg * Math.PI / 180) + Math.PI / 2) / 2));
+  return [x, -yMerc * MAP_MERCATOR_R];
+}
+
+const COMPANIES_RAW = readJson(path.join(ETS2_DATA_DIR, 'Companies.json')) || [];
+const companiesBySprite = new Map();
+const companiesByName = new Map();
+for (const raw of COMPANIES_RAW) {
+  const sprite = asText(raw.s).toLowerCase();
+  const cityId = asText(raw.t).toLowerCase();
+  const name = asText(raw.n);
+  const gx = asNumber(raw.x);
+  const gy = asNumber(raw.y);
+  if (!sprite || !cityId || !name || gx === null || gy === null) continue;
+  const game = geoPointToGame(gx, gy);
+  const entry = { sprite, name, nameKey: normalizeName(name), cityName: asText(raw.c), cityId, x: game[0], z: game[1] };
+  if (!companiesBySprite.has(sprite)) companiesBySprite.set(sprite, []);
+  companiesBySprite.get(sprite).push(entry);
+  if (!companiesByName.has(entry.nameKey)) companiesByName.set(entry.nameKey, []);
+  companiesByName.get(entry.nameKey).push(entry);
+}
+
+// Retrouve l'entrepot de destination : entreprise + ville de la telemetrie.
+// Renvoie null si l'entreprise est inconnue (mods, DLC non couverts) : le
+// marqueur retombe alors sur le centre-ville.
+function findDepot(companyId, companyName, cityId, city) {
+  let candidates = companiesBySprite.get(asText(companyId).toLowerCase()) || [];
+  if (!candidates.length) {
+    const key = normalizeName(companyName);
+    if (key) candidates = companiesByName.get(key) || [];
+  }
+  if (!candidates.length) return null;
+  const cityKey = asText(cityId).toLowerCase();
+  if (cityKey) {
+    const sameCity = candidates.filter((c) => c.cityId === cityKey);
+    if (sameCity.length) candidates = sameCity;
+    else if (!city || !Number.isFinite(city.x) || !Number.isFinite(city.z)) return null;
+  }
+  if (candidates.length === 1) return candidates[0];
+  if (!city || !Number.isFinite(city.x) || !Number.isFinite(city.z)) return cityKey ? candidates[0] : null;
+  // Plusieurs entrepots possibles (meme enseigne dans plusieurs villes, ou
+  // plusieurs depots dans la ville) : on prend le plus proche de la ville.
+  let best = null;
+  let bestDist = Infinity;
+  for (const c of candidates) {
+    const d = Math.hypot(c.x - city.x, c.z - city.z);
+    if (d < bestDist) { bestDist = d; best = c; }
+  }
+  if (cityKey && best.cityId === cityKey) return best;
+  return best && bestDist <= 8000 ? best : null;
+}
+
 // Les dates "jeu" du serveur TruckSim GPS sont encodees en l'an 1 :
 //   "0001-01-08T02:48:00Z"        -> date/heure du jeu
 //   "0001-01-01T01:30:00Z"        -> duree de 1 h 30 (navigation.estimatedTime)
@@ -444,14 +510,18 @@ function buildState(raw, meta) {
       const remainingMinGame = deadlineMin !== null && gameMin !== null && deadlineMin > startMin ? Math.round(deadlineMin - gameMin) : null;
       const dest = findCity(destCity);
       const src = findCity(srcCity);
+      // Point de livraison reel : l'entrepot de l'entreprise de destination
+      // (pas le centre-ville). Repli sur la ville si l'entreprise est inconnue.
+      const depot = findDepot(jobRaw.destinationCompanyId, jobRaw.destinationCompany, jobRaw.destinationCityId, dest);
       base.job = {
         active: true,
         sourceCity: srcCity || null,
         sourceCompany: asText(jobRaw.sourceCompany) || null,
         destCity: destCity || null,
         destCompany: asText(jobRaw.destinationCompany) || null,
-        destX: dest ? dest.x : null,
-        destZ: dest ? dest.z : null,
+        destX: depot ? depot.x : (dest ? dest.x : null),
+        destZ: depot ? depot.z : (dest ? dest.z : null),
+        destPoint: depot ? 'depot' : (dest ? 'city' : null),
         destRadius: dest ? dest.radius : null,
         sourceX: src ? src.x : null,
         sourceZ: src ? src.z : null,

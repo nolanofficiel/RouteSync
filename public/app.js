@@ -281,7 +281,7 @@
     if (key !== destKey) {
       destKey = key;
       const el = document.getElementById('dest-pin-text');
-      if (el) el.textContent = job.destCity || 'Destination';
+      if (el) el.textContent = (job.destPoint === 'depot' && job.destCompany) ? job.destCompany : (job.destCity || 'Destination');
     }
   }
 

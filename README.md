@@ -124,9 +124,9 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 
 | Zone | Contenu (100 % télémétrie réelle) |
 | --- | --- |
-| Carte | Carte ETS2 officielle (tuiles `ETS2-map-toolkit`), marqueur camion orienté, marqueur destination de la livraison active, étiquettes de villes, **tracé bleu** de l'itinéraire et **tracé jaune** du chemin déjà parcouru (légende en haut à gauche). |
+| Carte | Carte ETS2 officielle (tuiles `ETS2-map-toolkit`), marqueur camion orienté, marqueur à l'entrepôt réel de destination (entreprise de la livraison), étiquettes de villes, **tracé bleu** de l'itinéraire et **tracé jaune** du chemin déjà parcouru (légende en haut à gauche). |
 | Bloc vitesse | Vitesse (km/h), limitation affichée par le jeu (panneau), rapport engagé, régulateur (vitesse de consigne). |
-| Navigation | Destination (ville + entreprise), distance restante, temps estimé, badge `GPS ACTIF`. **Tracé bleu** : itinéraire routier calculé par le serveur depuis la position du camion jusqu'à la ville de destination, sur le réseau routier réel d'ETS2 (le SDK ne fournit pas la polyligne du GPS du jeu). **Tracé jaune** : positions réelles déjà parcourues, enregistrées en continu et conservées entre les sessions. La prochaine instruction de virage n'est **pas fournie par le SDK** : elle est indiquée « indisponible ». |
+| Navigation | Destination (ville + entreprise), distance restante, temps estimé, badge `GPS ACTIF`. **Tracé bleu** : itinéraire routier calculé par le serveur depuis la position du camion jusqu'à l'entrepôt de destination (repli sur la ville si l'entreprise est inconnue), sur le réseau routier réel d'ETS2 (le SDK ne fournit pas la polyligne du GPS du jeu). **Tracé jaune** : positions réelles déjà parcourues, enregistrées en continu et conservées entre les sessions. La prochaine instruction de virage n'est **pas fournie par le SDK** : elle est indiquée « indisponible ». |
 | Livraison | Cargaison, trajet ville de départ → destination, destinataire, distance restante, temps restant estimé, échéance (heure du jeu), temps avant échéance, récompense, masse, distance prévue, dommages cargaison, départ. Sans mission : **« Aucune livraison en cours »**. |
 | Camion | Marque/modèle, immatriculation, moteur en marche/arrêté, carburant (jauge, litres/capacité), régime, rapport, régulateur, remorque, compteur, vitesse. |
 | États | `JEU DÉCONNECTÉ` (jeu fermé / plugin inactif), `JEU EN PAUSE` (bandeau, données figées réelles), `DONNÉES INDISPONIBLES` (jeu figé ou serveur de télémétrie injoignable), reconnexion automatique. |
@@ -270,7 +270,7 @@ npm run release                       # push + tag v1.0.1 + release GitHub + fic
 - **TruckSim-GPS/trucksim-gps-plugin** — plugin `trucksim-gps-telemetry.dll` (MIT), © TruckSim-GPS / RenCloud (scs-sdk-plugin).
 - **Jonesyj83/trucksim-gps-server** — TruckSim GPS Telemetry Server 1.2.0 (GPL-3.0).
 - **nulijiazaizhong/ETS2-map-toolkit** — tuiles de la carte ETS2 (code MIT, carte © SCS Software).
-- **Rares-Muntean/TruckNav-Maps** — réseau routier ETS2 (`graph.bin`, `geometry.bin` : routes et géométrie réelles du jeu) utilisé pour calculer le tracé bleu ; téléchargé une fois puis mis en cache.
+- **Rares-Muntean/TruckNav-Maps** — réseau routier ETS2 (`graph.bin`, `geometry.bin` : routes et géométrie réelles du jeu) utilisé pour calculer le tracé bleu ; téléchargé une fois puis mis en cache. Positions réelles des entrepôts d'ETS2 (`map-data/search.json`, entreprises et villes) extraites dans `data/ets2/Companies.json` pour placer le marqueur et le tracé bleu sur le point de livraison exact.
 - **Leaflet** 1.9.4 (BSD-2-Clause).
 - Carte et données du jeu : © SCS Software. Ce projet est un outil compagnon non officiel.
 
