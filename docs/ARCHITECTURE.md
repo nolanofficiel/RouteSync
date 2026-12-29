@@ -91,7 +91,7 @@ nouvelle mission. Après livraison : panneau « Aucune livraison en cours », ma
 
 Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) ; tout champ sans valeur réelle est `null`.
 `headingDeg` est un cap boussole (0 = nord, sens horaire) dérivé du cap SDK en tours [0,1) anti-horaire.
-`destX/destZ` sont les coordonnées réelles du centre de la ville de destination (dataset ETS2 `Cities.json`), jamais une position inventée.
+`destX/destZ` sont les coordonnées réelles du centre de la ville de destination (dataset ETS2 `Cities.json`).
 
 ## 5. Sécurité
 

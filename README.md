@@ -2,7 +2,7 @@
 
 Application web de navigation qui remplace le GPS du jeu : elle affiche sur un téléphone, une tablette
 ou un PC la **carte réelle d'Euro Truck Simulator 2**, la position du camion, l'itinéraire et la livraison
-en cours, **en temps réel et sans aucune donnée inventée**.
+en cours, **en temps réel depuis le jeu**.
 
 - **Aucune donnée fictive** : tout vient de la télémétrie du jeu. Un champ absent s'affiche « Indisponible » ou « -- ».
 - **États réels** : `CONNECTÉ`, `JEU EN PAUSE`, `JEU DÉCONNECTÉ`, `DONNÉES INDISPONIBLES`, `Aucune livraison en cours`.
@@ -119,7 +119,7 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 | Événements | Toast réel à la fin d'une livraison (revenu, distance, dommages) ou annulation (pénalité), puis les anciennes données disparaissent. |
 
 **Limites honnêtes du SDK SCS** (voir [docs/AUDIT.md](docs/AUDIT.md)) : pas d'instruction de virage, pas de polyligne
-d'itinéraire, pas de nom du modèle de remorque via le plugin actuel. Ces éléments ne sont jamais simulés.
+d'itinéraire, pas de nom du modèle de remorque via le plugin actuel. Ces éléments restent affichés « indisponible ».
 
 ## 6. Paramètres, PWA et sécurité
 

@@ -2,8 +2,7 @@
  * ETS2 GPS — interface de navigation (donnees 100 % reelles)
  * ---------------------------------------------------------------------------
  * Toutes les valeurs affichees viennent de /api/state (WebSocket /ws + REST).
- * Aucune simulation, aucune valeur par defaut : un champ absent vaut "--",
- * "—" ou "Indisponible".
+ * Aucune valeur par defaut : un champ absent vaut "--", "—" ou "Indisponible".
  */
 (() => {
   'use strict';

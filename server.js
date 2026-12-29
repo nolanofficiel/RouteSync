@@ -10,8 +10,8 @@
  *     -> CE serveur : normalisation + WebSocket + REST + fichiers PWA
  *     -> telephone / tablette / PC (http://IP-DU-PC:2000)
  *
- * Aucune donnee n'est inventee : chaque champ vient de la telemetrie du jeu,
- * sinon il vaut null et l'interface affiche "indisponible" ou "--".
+ * Chaque champ vient de la telemetrie du jeu ; sinon il vaut null et
+ * l'interface affiche "indisponible" ou "--".
  */
 
 const http = require('http');
