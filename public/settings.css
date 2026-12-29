@@ -1,7 +1,19 @@
 /* RouteSync — page Parametres */
 
-body.settings-page {
+/* La page Parametres defile dans la fenetre (styles.css bloque le defilement de html/body
+   pour la carte GPS). Sans cette regle, html garde height:100% + overflow:hidden et la
+   page est coupee : impossible de descendre jusqu'aux cartes du bas. */
+html.html-settings {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.settings-page {
+  overflow: visible;
   height: auto;
   min-height: 100%;
   background: var(--bg);
