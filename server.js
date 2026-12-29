@@ -85,7 +85,8 @@ const TELEM_READER_EXE = process.env.ROUTESYNC_TELEMETRY_READER
 // HTTPS pour installer l'application sur le telephone (Chrome) : Tailscale Funnel.
 const TAILSCALE_EXE = process.env.TAILSCALE_EXE
   || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe');
-const HTTPS_PORT = 8443;
+const HTTPS_PORT = 443;
+const LEGACY_HTTPS_PORT = 8443;
 
 const FALLBACK_MAP_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
@@ -1166,13 +1167,17 @@ function httpsStatus(force) {
       const fsOut = tsExec(['funnel', 'status', '--json']);
       try {
         const cfg = JSON.parse(fsOut.out);
-        const key = `${info.host}:${HTTPS_PORT}`;
-        const web = cfg && cfg.Web ? cfg.Web[key] : null;
-        const proxy = web && web.Handlers && web.Handlers['/'] ? String(web.Handlers['/'].Proxy || '') : '';
-        info.active = Boolean(proxy && proxy.includes(`:${PORT}`));
-        if (info.active) {
-          info.url = `https://${info.host}:${HTTPS_PORT}`;
-          info.urlWithToken = httpsUrlWithToken(info.url);
+        for (const port of [HTTPS_PORT, LEGACY_HTTPS_PORT]) {
+          const key = `${info.host}:${port}`;
+          const web = cfg && cfg.Web ? cfg.Web[key] : null;
+          const proxy = web && web.Handlers && web.Handlers['/'] ? String(web.Handlers['/'].Proxy || '') : '';
+          if (proxy && proxy.includes(`:${PORT}`)) {
+            info.active = true;
+            info.port = port;
+            info.url = port === 443 ? `https://${info.host}` : `https://${info.host}:${port}`;
+            info.urlWithToken = httpsUrlWithToken(info.url);
+            break;
+          }
         }
       } catch (_) { /* pas de configuration Funnel */ }
     }
@@ -1190,27 +1195,36 @@ function enablePublicTokenIfNeeded() {
 }
 
 async function setupHttpsForPhone() {
-  const ts = httpsStatus(true);
+  let ts = httpsStatus(true);
   if (!ts.installed) {
     return { ok: false, reason: 'not_installed', message: "Tailscale n'est pas installé sur ce PC.", help: 'Installez Tailscale (tailscale.com/download), connectez-vous, puis relancez.' };
   }
   if (!ts.connected) {
     return { ok: false, reason: 'not_connected', message: "Tailscale n'est pas connecté.", help: 'Ouvrez Tailscale et connectez-vous avec votre compte, puis relancez.' };
   }
-  let after = ts;
+  // Ancienne configuration sur le port 8443 : on passe sur le port 443 (lien sans numero de port).
+  if (ts.active && ts.port !== HTTPS_PORT) {
+    tsExec(['funnel', '--bg', `--https=${HTTPS_PORT}`, String(PORT)], 20000);
+    const upgraded = httpsStatus(true);
+    if (upgraded.active && upgraded.port === HTTPS_PORT) {
+      tsExec(['funnel', `--https=${ts.port}`, 'off'], 8000);
+      ts = httpsStatus(true);
+    }
+  }
   if (!ts.active) {
     const r = tsExec(['funnel', '--bg', `--https=${HTTPS_PORT}`, String(PORT)], 20000);
     const m = (r.out || '').match(/https:\/\/login\.tailscale\.com\/f\/funnel[^\s"']*/);
-    after = httpsStatus(true);
+    const after = httpsStatus(true);
     if (!(after.active && after.url) && m) {
       return { ok: false, reason: 'funnel_disabled', enableUrl: m[0], message: 'Activez Funnel pour ce PC dans Tailscale (un clic), puis relancez.', help: m[0] };
     }
     if (!(after.active && after.url)) {
       return { ok: false, reason: 'error', message: 'Activation HTTPS impossible.', help: (r.out || '').trim().slice(0, 300) };
     }
+    ts = after;
   }
   enablePublicTokenIfNeeded();
-  const base = `https://${after.host}:${HTTPS_PORT}`;
+  const base = ts.port === 443 ? `https://${ts.host}` : `https://${ts.host}:${ts.port}`;
   return { ok: true, reason: 'active', baseUrl: base, url: httpsUrlWithToken(base), message: `HTTPS actif : ${base}` };
 }
 

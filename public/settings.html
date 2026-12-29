@@ -104,7 +104,7 @@
     <!-- Acces depuis Internet (IP de la box) -->
     <section class="card set-card" aria-labelledby="h-public">
       <div class="card-head"><span id="h-public" class="card-kicker">ACCÈS DEPUIS INTERNET (IP DE LA BOX)</span></div>
-      <p class="set-note">Pour utiliser le GPS sur un téléphone en 4G/5G ou sur un autre Wi-Fi : activez l'accès ci-dessous, puis créez une <b>redirection de port</b> sur votre box (TCP, port externe → port 2000 de ce PC). Un jeton d'accès est alors obligatoire ; l'adresse affichée le contient déjà. Si l'IP publique change (redémarrage de la box), cliquez « Actualiser l'IP publique ».</p>
+      <p class="set-note"><b>Méthode simple, sans redirection de box :</b> l'adresse HTTPS Tailscale (section « Installer sur le téléphone (Chrome) » ci-dessus) fonctionne depuis Internet en 4G/5G ou sur n'importe quel Wi-Fi. Pour passer par l'IP publique de la box (méthode ci-dessous) : activez l'accès, puis créez une <b>redirection de port</b> sur votre box (TCP, port externe → port 2000 de ce PC). Un jeton d'accès est alors obligatoire ; l'adresse affichée le contient déjà. Si l'IP publique change (redémarrage de la box), cliquez « Actualiser l'IP publique ».</p>
       <label class="set-toggle"><input type="checkbox" id="pref-public"><span><b>Autoriser l'accès depuis Internet</b><em>Le serveur accepte les connexions venant de l'IP publique de la box (redirection de port), avec jeton obligatoire.</em></span></label>
       <div id="public-box" hidden>
         <div class="kv-grid">
