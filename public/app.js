@@ -315,7 +315,9 @@
     } else {
       truckMarker.setLatLng(ll);
     }
-    if (view3d && s.live && s.position.headingDeg != null) bearingTarget = -s.position.headingDeg;
+    // En suivi, la carte 3D tourne avec le cap du camion. Quand on deplace la carte
+    // (suivi desactive), l'orientation reste celle de la vue en cours.
+    if (view3d && follow && s.live && s.position.headingDeg != null) bearingTarget = -s.position.headingDeg;
     if (truckIconEl) {
       let rot = s.position.headingDeg;
       if (rot != null && !view3d && prefs.rotate === 'south') rot -= 180;
@@ -1401,10 +1403,11 @@
     if (mapEl) mapEl.style.removeProperty('--map-rot');
   }
 
-  // 3D inclinee uniquement en suivi rapproche sur telephone. Des qu'on deplace la carte
-  // avec le doigt ou qu'on dezoome, la carte repasse en 2D vue du dessus.
+  // 3D inclinee sur telephone tant qu'on est assez zoome, en suivi comme apres un
+  // deplacement au doigt : la vue et l'orientation restent les memes pendant le
+  // glissement. Seul le dezoom sous 6 repasse en 2D vue du dessus.
   function computeView3d() {
-    if (!IS_PHONE || !follow || !mapReady || !map) return false;
+    if (!IS_PHONE || !mapReady || !map) return false;
     return map.getZoom() >= 6;
   }
 
@@ -1457,7 +1460,29 @@
     updateGuidance();
   }
 
-  // Glissement manuel de la carte quand elle est tournee (3D suivi ou 2D Sud en haut) :
+  // Deplace la carte a partir d'un mouvement du doigt en pixels ecran.
+  // En 3D la carte est inclinee (rotateX 40deg), tournee (rotateZ bearing) et vue
+  // avec de la perspective : on inverse cette transformation pour que le contenu
+  // reste sous le doigt (sans saut ni derive vers un autre endroit).
+  function panMapFromScreenDelta(dx, dy) {
+    if (!map || (!dx && !dy)) return;
+    if (view3d) {
+      const theta = (bearing * Math.PI) / 180;
+      const c = Math.cos(theta);
+      const s = Math.sin(theta);
+      const tilt = (40 * Math.PI) / 180;
+      const k = Math.cos(tilt) + (0.32 * window.innerHeight * Math.sin(tilt)) / 1600;
+      const lx = c * dx + (s * dy) / k;
+      const ly = -s * dx + (c * dy) / k;
+      map.panBy([-lx, -ly], { animate: false });
+    } else if (prefs.rotate === 'south') {
+      map.panBy([dx, dy], { animate: false });
+    } else {
+      map.panBy([-dx, -dy], { animate: false });
+    }
+  }
+
+  // Glissement manuel de la carte quand elle est tournee (3D ou 2D Sud en haut) :
   // le contenu suit le doigt depuis la position affichee, sans saut de rotation.
   function bindCustomMapPan() {
     const el = $('map');
@@ -1480,17 +1505,16 @@
         if (Math.hypot(tx, ty) < 8) return;
         g.started = true;
         if (follow) setFollow(false);
-        g.lastX = ev.clientX;
-        g.lastY = ev.clientY;
-        return;
+        // Le premier deplacement rattrape tout le mouvement depuis le toucher.
+        g.lastX = g.startX;
+        g.lastY = g.startY;
       }
       const dx = ev.clientX - g.lastX;
       const dy = ev.clientY - g.lastY;
       g.lastX = ev.clientX;
       g.lastY = ev.clientY;
       if (!dx && !dy) return;
-      const south2d = !view3d && prefs.rotate === 'south';
-      map.panBy(south2d ? [dx, dy] : [-dx, -dy], { animate: false });
+      panMapFromScreenDelta(dx, dy);
       ev.preventDefault();
     });
     const end = (ev) => { if (gesture && (!ev || ev.pointerId === gesture.id)) gesture = null; };
