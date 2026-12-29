@@ -20,7 +20,7 @@
 
   const PREFS_KEY = 'routesync:prefs';
   const TOKEN_KEY = 'routesync:token';
-  const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true, view3d: null };
+  const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true, view3d: null, rotate: 'auto' };
   const FALLBACK_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
   const $ = (id) => document.getElementById(id);
@@ -32,11 +32,16 @@
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       for (const key of Object.keys(DEFAULT_PREFS)) {
-        if (typeof saved[key] === 'boolean') prefs[key] = saved[key];
+        if (key === 'rotate') {
+          if (saved[key] === 'auto' || saved[key] === 'north' || saved[key] === 'south') prefs.rotate = saved[key];
+        } else if (typeof saved[key] === 'boolean') {
+          prefs[key] = saved[key];
+        }
       }
     }
   } catch (_) { /* preferences par defaut */ }
   if (typeof prefs.view3d !== 'boolean') prefs.view3d = IS_PHONE;
+  if (!['auto', 'north', 'south'].includes(prefs.rotate)) prefs.rotate = 'auto';
   document.body.classList.toggle('is-phone', IS_PHONE);
 
   let token = '';
@@ -222,6 +227,7 @@
     map.on('zoomend', () => { applyViewMode(); scheduleCityLabels(60); });
     map.on('moveend', () => scheduleCityLabels(350));
     $('map').classList.toggle('smooth-follow', follow);
+    bindCustomMapPan();
   }
 
   function setFollow(on) {
@@ -273,7 +279,7 @@
       cityLabelLayer.addLayer(
         L.tooltip({ permanent: true, direction: 'center', offset: [0, 22], interactive: false, className: 'city-label' })
           .setLatLng(ll)
-          .setContent(escapeHtml(city.n)),
+          .setContent(`<span class="city-label-text">${escapeHtml(city.n)}</span>`),
       );
       count += 1;
       if (count >= 80) break;
@@ -305,12 +311,10 @@
     }
     if (view3d && s.live && s.position.headingDeg != null) bearingTarget = -s.position.headingDeg;
     if (truckIconEl) {
-      if (view3d) {
-        // Cap en haut : la carte tourne, la fleche reste dirigee vers le haut.
-        truckIconEl.style.transform = `rotate(${-bearing}deg)`;
-      } else if (s.position.headingDeg != null) {
-        truckIconEl.style.transform = `rotate(${s.position.headingDeg}deg)`;
-      }
+      let rot = s.position.headingDeg;
+      if (rot != null && !view3d && prefs.rotate === 'south') rot -= 180;
+      if (rot != null) truckIconEl.style.transform = `rotate(${rot}deg)`;
+      else if (view3d) truckIconEl.style.transform = `rotate(${-bearing}deg)`;
     }
     if (!firstFixDone) {
       firstFixDone = true;
@@ -335,7 +339,7 @@
       destMarker = L.marker(ll, {
         icon: L.divIcon({
           className: 'dest-marker',
-          html: `<div class="dest-pin"><span class="dest-label" id="dest-pin-text"></span><svg class="dest-flag" viewBox="0 0 32 40" width="34" height="42" aria-hidden="true"><path d="M16 1C8.3 1 2 7.2 2 14.8 2 25.2 16 39 16 39s14-13.8 14-24.2C30 7.2 23.7 1 16 1Z" fill="#ff5a5f" stroke="#fff" stroke-width="2"/><path d="M11.5 20.5V10.5h8.2l-1.8 2.8 1.8 2.8h-8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`,
+          html: `<div class="dest-pin"><div class="dest-pin-inner"><span class="dest-label" id="dest-pin-text"></span><svg class="dest-flag" viewBox="0 0 32 40" width="34" height="42" aria-hidden="true"><path d="M16 1C8.3 1 2 7.2 2 14.8 2 25.2 16 39 16 39s14-13.8 14-24.2C30 7.2 23.7 1 16 1Z" fill="#ff5a5f" stroke="#fff" stroke-width="2"/><path d="M11.5 20.5V10.5h8.2l-1.8 2.8 1.8 2.8h-8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></div></div>`,
           iconSize: [0, 0],
           iconAnchor: [0, 0],
         }),
@@ -492,11 +496,13 @@
     arrival: 'M15 43V8M15 10h19l-5 6 5 6H15',
   };
   const GUIDANCE_LABELS = {
+    straight: 'Tout droit',
     right: 'Tournez à droite', left: 'Tournez à gauche',
     'slight-right': 'Légèrement à droite', 'slight-left': 'Légèrement à gauche',
     uturn: 'Faites demi-tour', arrival: 'Arrivée à destination',
   };
   const GUIDANCE_SHORT = {
+    straight: 'tout droit',
     right: 'à droite', left: 'à gauche',
     'slight-right': 'légèrement à droite', 'slight-left': 'légèrement à gauche',
     uturn: 'demi-tour', arrival: 'arrivée',
@@ -508,23 +514,30 @@
   }
 
   function computeGuidanceData(s) {
-    if (!s || !s.live || !s.navigation || !s.navigation.active || routePoints.length < 2) return null;
+    if (!s || !s.live || !s.navigation || !s.navigation.active || routePoints.length < 3) return null;
     const pos = s.position;
     if (!pos || pos.x == null || pos.z == null) return null;
     const px0 = Number(pos.x);
     const pz0 = Number(pos.z);
     if (!Number.isFinite(px0) || !Number.isFinite(pz0)) return null;
+    const navDist = Number.isFinite(s.navigation.distanceM) && s.navigation.distanceM >= 0 ? s.navigation.distanceM : null;
 
-    // Point le plus proche du camion sur le trace jaune de l'itineraire (projection sur chaque segment).
-    // Le premier segment n'est qu'un raccord entre le camion et le noeud du reseau :
-    // s'il fait un aller-retour vers ce noeud, on prefere le segment suivant proche.
+    // Le trace du serveur est [position du camion, ...geometrie du reseau routier, destination].
+    // Le premier et le dernier segment sont des raccords hors reseau (entree/sortie de depot) :
+    // on ne calcule les manoeuvres que sur la vraie geometrie routiere, sinon un raccord qui
+    // repart en arriere ferait afficher un faux demi-tour.
+    const road = routePoints.slice(1, -1);
+    if (road.length < 2) {
+      return navDist != null && navDist <= 1500 ? { next: { type: 'arrival', distM: navDist }, after: null } : null;
+    }
+
+    // Point le plus proche du camion sur la geometrie routiere et direction en ce point.
     let best = null;
-    let bestAfter = null;
-    for (let i = 0; i < routePoints.length - 1; i++) {
-      const ax = routePoints[i][0];
-      const az = routePoints[i][1];
-      const bx = routePoints[i + 1][0];
-      const bz = routePoints[i + 1][1];
+    for (let i = 0; i < road.length - 1; i++) {
+      const ax = road[i][0];
+      const az = road[i][1];
+      const bx = road[i + 1][0];
+      const bz = road[i + 1][1];
       const dx = bx - ax;
       const dz = bz - az;
       const len2 = dx * dx + dz * dz;
@@ -533,27 +546,28 @@
       const qx = ax + t * dx;
       const qz = az + t * dz;
       const dist2 = (px0 - qx) * (px0 - qx) + (pz0 - qz) * (pz0 - qz);
-      const cand = { seg: i, qx, qz, dist2 };
-      if (!best || dist2 < best.dist2) best = cand;
-      if (i >= 1 && (!bestAfter || dist2 < bestAfter.dist2)) bestAfter = cand;
+      if (best && dist2 >= best.dist2) continue;
+      const ux = len2 > 1e-9 ? dx / Math.sqrt(len2) : 0;
+      const uz = len2 > 1e-9 ? dz / Math.sqrt(len2) : 0;
+      best = { seg: i, qx, qz, dist2, ux, uz, remaining: 0 };
     }
     if (!best) return null;
-    if (best.seg === 0 && bestAfter && bestAfter.dist2 <= 64) best = bestAfter;
     if (Math.sqrt(best.dist2) > 600) return null; // trop loin de l'itineraire : guidage masque
 
     const path = [[best.qx, best.qz]];
-    for (let i = best.seg + 1; i < routePoints.length; i++) {
-      const p = routePoints[i];
+    for (let i = best.seg + 1; i < road.length; i++) {
+      const p = road[i];
       const last = path[path.length - 1];
       if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.4) path.push(p);
     }
-    if (path.length < 2) return null;
     const cum = new Array(path.length).fill(0);
     for (let i = 1; i < path.length; i++) {
       cum[i] = cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
     }
     const total = cum[cum.length - 1];
-    if (!(total > 1)) return null;
+    if (!(total > 1)) {
+      return navDist != null && navDist <= 1500 ? { next: { type: 'arrival', distM: navDist }, after: null } : null;
+    }
 
     const pointAt = (d) => {
       const dist = Math.max(0, Math.min(total, d));
@@ -579,7 +593,6 @@
     // Echelle monde -> metres : le trace geometrique et la distance restante du jeu
     // decrivent le meme trajet. Repli : 24,13 m par unite (echelle ETS2 constatee).
     let scale = 24.13;
-    const navDist = Number.isFinite(s.navigation.distanceM) && s.navigation.distanceM > 0 ? s.navigation.distanceM : null;
     if (navDist) {
       const ratio = navDist / total;
       if (ratio > 4 && ratio < 120) scale = ratio;
@@ -613,14 +626,21 @@
     if (maneuvers.length) {
       const first = maneuvers[0];
       const firstDist = distM(first.d);
-      if (navDist && firstDist > navDist - 40) {
+      if (navDist != null && firstDist > navDist - 40) {
         next = { type: 'arrival', distM: navDist };
+      } else if (firstDist > 2000) {
+        // Le prochain virage est loin : on annonce la continuite tout droit.
+        next = { type: 'straight', distM: firstDist };
+        after = { type: first.type };
       } else {
         next = { type: first.type, distM: firstDist };
         after = maneuvers[1] ? { type: maneuvers[1].type } : { type: 'arrival' };
       }
+    } else if (navDist != null && navDist <= 300) {
+      next = { type: 'arrival', distM: navDist };
     } else {
-      next = { type: 'arrival', distM: navDist || distM(total) };
+      next = { type: 'straight', distM: navDist != null ? navDist : distM(total) };
+      after = { type: 'arrival' };
     }
     return { next, after };
   }
@@ -1066,58 +1086,121 @@
 
   /* ===================== Commandes de l'interface ===================== */
 
-  // Telephone (portrait) : la feuille du bas s'ouvre et se ferme avec le petit trait,
-  // au toucher ou en glissant le doigt vers le haut / le bas.
+  // Telephone (portrait) : la feuille du bas suit le doigt en direct pendant le
+  // glissement (elle monte ou descend avec le pouce), puis se pose ouverte ou fermee
+  // au relachement. Le glissement de la feuille ne deplace jamais la carte.
   const phoneBarEl = $('phone-bar');
-  function openSheet() { document.body.classList.add('sheet-open'); }
-  function closeSheet() { document.body.classList.remove('sheet-open'); }
-  function bindSheetSwipe(el, onDone) {
+  const panelsEl = $('panels');
+  const sheetGripEl = $('sheet-grip');
+  const sheetHeadEl = document.querySelector('.sheet-head');
+  let sheetDrag = null;
+  let suppressBarClick = false;
+  let suppressGripClick = false;
+
+  function sheetHeight() {
+    return panelsEl ? panelsEl.offsetHeight : 0;
+  }
+  function openSheet() {
+    if (!panelsEl) return;
+    panelsEl.classList.remove('is-dragging');
+    panelsEl.style.transform = '';
+    document.body.classList.add('sheet-open');
+  }
+  function closeSheet() {
+    if (!panelsEl) return;
+    panelsEl.classList.remove('is-dragging');
+    panelsEl.style.transform = '';
+    document.body.classList.remove('sheet-open');
+  }
+  function moveSheetTo(offset, height) {
+    if (!panelsEl) return offset;
+    const clamped = Math.max(0, Math.min(height, offset));
+    panelsEl.classList.add('is-dragging');
+    panelsEl.style.transform = `translateY(${clamped}px)`;
+    return clamped;
+  }
+  function settleSheet(wasOpen, offset, velocity) {
+    if (!panelsEl) return;
+    const h = sheetHeight();
+    let shouldOpen;
+    if (wasOpen) shouldOpen = !(offset > h * 0.25 || velocity > 0.45);
+    else shouldOpen = (h - offset) > h * 0.25 || velocity < -0.45;
+    panelsEl.classList.remove('is-dragging');
+    void panelsEl.offsetHeight; // reactive la transition avant de deplacer la feuille
+    panelsEl.style.transform = '';
+    document.body.classList.toggle('sheet-open', shouldOpen);
+  }
+  function startSheetDrag(ev, source) {
+    if (!panelsEl) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const wasOpen = document.body.classList.contains('sheet-open');
+    if ((source === 'bar' && wasOpen) || (source === 'head' && !wasOpen)) return;
+    const h = sheetHeight();
+    if (!h) return;
+    sheetDrag = {
+      id: ev.pointerId, source, wasOpen, h, el: ev.currentTarget,
+      startY: ev.clientY, lastY: ev.clientY, lastT: performance.now(),
+      offset: wasOpen ? 0 : h, moved: false, velocity: 0,
+    };
+    try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) { /* rien */ }
+  }
+  function moveSheetDrag(ev) {
+    const d = sheetDrag;
+    if (!d || ev.pointerId !== d.id) return;
+    const dy = ev.clientY - d.startY;
+    if (!d.moved && Math.abs(dy) < 3) return;
+    d.moved = true;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT);
+    d.velocity = (ev.clientY - d.lastY) / dt;
+    d.lastY = ev.clientY;
+    d.lastT = now;
+    d.offset = moveSheetTo(d.wasOpen ? dy : d.h + dy, d.h);
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  function endSheetDrag(ev) {
+    const d = sheetDrag;
+    if (!d || ev.pointerId !== d.id) return;
+    sheetDrag = null;
+    if (!d.moved) return; // simple toucher : le clic gere l'ouverture / fermeture
+    if (d.source === 'bar') suppressBarClick = true;
+    else suppressGripClick = true;
+    setTimeout(() => { suppressBarClick = false; suppressGripClick = false; }, 260);
+    settleSheet(d.wasOpen, d.offset, ev.type === 'pointercancel' ? 0 : d.velocity);
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  function bindSheetHandle(el, source) {
     if (!el) return;
-    let start = null;
-    el.addEventListener('pointerdown', (ev) => {
-      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-      start = { id: ev.pointerId, y: ev.clientY };
-      try { el.setPointerCapture(ev.pointerId); } catch (_) { /* rien */ }
-    });
-    el.addEventListener('pointerup', (ev) => {
-      if (!start || ev.pointerId !== start.id) return;
-      const dy = ev.clientY - start.y;
-      start = null;
-      if (Math.abs(dy) >= 28) onDone(dy);
-    });
-    el.addEventListener('pointercancel', () => { start = null; });
+    el.addEventListener('pointerdown', (ev) => startSheetDrag(ev, source));
+    el.addEventListener('pointermove', moveSheetDrag);
+    el.addEventListener('pointerup', endSheetDrag);
+    el.addEventListener('pointercancel', endSheetDrag);
   }
   if (phoneBarEl) {
-    phoneBarEl.addEventListener('click', openSheet);
+    phoneBarEl.addEventListener('click', () => {
+      if (suppressBarClick) { suppressBarClick = false; return; }
+      openSheet();
+    });
     phoneBarEl.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openSheet(); }
     });
-    bindSheetSwipe(phoneBarEl, (dy) => { if (dy < 0) openSheet(); });
   }
-  const sheetGripEl = $('sheet-grip');
-  if (sheetGripEl) sheetGripEl.addEventListener('click', closeSheet);
-  const sheetHeadEl = document.querySelector('.sheet-head');
-  bindSheetSwipe(sheetHeadEl, (dy) => { if (dy > 0) closeSheet(); });
-  const panelsEl = $('panels');
-  if (panelsEl) {
-    let startDown = null;
-    panelsEl.addEventListener('pointerdown', (ev) => {
-      if (!document.body.classList.contains('sheet-open') || panelsEl.scrollTop > 0) return;
-      if (ev.target.closest('button, a, input, select, textarea')) return;
-      startDown = { id: ev.pointerId, y: ev.clientY };
+  if (sheetGripEl) {
+    sheetGripEl.addEventListener('click', () => {
+      if (suppressGripClick) { suppressGripClick = false; return; }
+      closeSheet();
     });
-    panelsEl.addEventListener('pointerup', (ev) => {
-      if (!startDown || ev.pointerId !== startDown.id) return;
-      const dy = ev.clientY - startDown.y;
-      startDown = null;
-      if (dy > 55) closeSheet();
-    });
-    panelsEl.addEventListener('pointercancel', () => { startDown = null; });
   }
+  bindSheetHandle(phoneBarEl, 'bar');
+  bindSheetHandle(sheetHeadEl, 'head');
 
   $('zoom-in').addEventListener('click', () => map && map.zoomIn());
   $('zoom-out').addEventListener('click', () => map && map.zoomOut());
   $('recenter').addEventListener('click', () => setFollow(true));
+  const compassEl = $('compass');
+  if (compassEl) compassEl.addEventListener('click', () => cycleRotateMode());
   $('overlay-retry').addEventListener('click', () => { fetchState(); connectWs(); });
 
   // Installation automatique : trouve le jeu, copie le plugin, lance la telemetrie.
@@ -1187,8 +1270,58 @@
 
   /* ===================== Vue 3D (suivi) / vue 2D (deplacement ou dezoom) ===================== */
 
+  const ROTATE_MODES = ['auto', 'north', 'south'];
+  const COMPASS_LABELS = {
+    auto: ['CAP', 'cap du camion (navigation)'],
+    north: ['NORD', 'nord en haut'],
+    south: ['SUD', 'sud en haut'],
+  };
+
   function shortestAngle(from, to) {
     return ((((to - from) % 360) + 540) % 360) - 180;
+  }
+
+  function cycleRotateMode() {
+    const idx = ROTATE_MODES.indexOf(prefs.rotate);
+    prefs.rotate = ROTATE_MODES[(idx + 1) % ROTATE_MODES.length];
+    savePrefs();
+    applyViewMode();
+    scheduleCityLabels(0);
+  }
+
+  function currentHeadingDeg() {
+    return state && state.live && state.position && Number.isFinite(state.position.headingDeg) ? state.position.headingDeg : null;
+  }
+
+  function targetBearingFor3d() {
+    if (prefs.rotate === 'north') return 0;
+    if (prefs.rotate === 'south') return 180;
+    const h = currentHeadingDeg();
+    return h != null ? -h : 0;
+  }
+
+  function syncCompass(angleDeg) {
+    const needle = $('compass-needle');
+    const btn = $('compass');
+    const modeEl = $('compass-mode');
+    if (!btn || !needle) return;
+    const info = COMPASS_LABELS[prefs.rotate] || COMPASS_LABELS.auto;
+    const angle = angleDeg != null ? angleDeg : (view3d ? bearing : (prefs.rotate === 'south' ? 180 : 0));
+    needle.style.transform = `rotate(${Math.round(angle * 10) / 10}deg)`;
+    if (modeEl) modeEl.textContent = info[0];
+    btn.setAttribute('aria-label', `Rotation de la carte : ${info[1]} (toucher pour changer)`);
+    btn.title = `Rotation : ${info[1]}`;
+  }
+
+  function updateTruckIconRotation() {
+    if (!truckIconEl) return;
+    const h = currentHeadingDeg();
+    if (h == null) {
+      truckIconEl.style.transform = view3d ? `rotate(${-bearing}deg)` : '';
+      return;
+    }
+    const rot = !view3d && prefs.rotate === 'south' ? h - 180 : h;
+    truckIconEl.style.transform = `rotate(${rot}deg)`;
   }
 
   function startBearingLoop() {
@@ -1200,7 +1333,8 @@
       if (Math.abs(diff) > 0.05) {
         bearing += diff * 0.16;
         mapEl.style.setProperty('--map-rot', `${bearing.toFixed(2)}deg`);
-        if (truckIconEl) truckIconEl.style.transform = `rotate(${-bearing}deg)`;
+        syncCompass(bearing);
+        updateTruckIconRotation();
       }
       bearingRaf = requestAnimationFrame(tick);
     };
@@ -1217,10 +1351,34 @@
   }
 
   // 3D inclinee uniquement en suivi rapproche sur telephone. Des qu'on deplace la carte
-  // avec le doigt ou qu'on dezoome, la carte repasse en 2D vue du dessus (nord en haut).
+  // avec le doigt ou qu'on dezoome, la carte repasse en 2D vue du dessus.
   function computeView3d() {
     if (!IS_PHONE || !follow || !mapReady || !map) return false;
     return map.getZoom() >= 6;
+  }
+
+  // En 3D ou en 2D "Sud en haut", la carte est tournee : Leaflet ne gere pas cette
+  // rotation. On desactive son glissement natif et on deplace la carte nous-memes.
+  function customPanMode() {
+    return Boolean(mapReady && (view3d || (!view3d && prefs.rotate === 'south')));
+  }
+
+  function applyMapHandlers() {
+    if (!map) return;
+    const south2d = !view3d && prefs.rotate === 'south';
+    const custom = view3d || south2d;
+    if (map.dragging) {
+      if (custom && map.dragging.enabled()) map.dragging.disable();
+      else if (!custom && !map.dragging.enabled()) map.dragging.enable();
+    }
+    if (map.touchZoom) {
+      if (south2d && map.touchZoom.enabled()) map.touchZoom.disable();
+      else if (!south2d && !map.touchZoom.enabled()) map.touchZoom.enable();
+    }
+    if (map.doubleClickZoom) {
+      if (south2d && map.doubleClickZoom.enabled()) map.doubleClickZoom.disable();
+      else if (!south2d && !map.doubleClickZoom.enabled()) map.doubleClickZoom.enable();
+    }
   }
 
   function applyViewMode() {
@@ -1228,26 +1386,65 @@
     view3d = on;
     document.body.classList.toggle('view-3d', on);
     document.body.classList.toggle('is-following', follow);
+    document.body.classList.toggle('rot-south', prefs.rotate === 'south');
     const mapEl = $('map');
     if (mapEl) mapEl.classList.toggle('smooth-follow', follow);
     if (mapReady && map) {
-      if (map.dragging && !map.dragging.enabled()) map.dragging.enable();
+      applyMapHandlers();
       map.invalidateSize();
     }
     if (on) {
-      if (state && state.live && state.position && state.position.headingDeg != null) bearingTarget = -state.position.headingDeg;
+      bearingTarget = targetBearingFor3d();
       startBearingLoop();
     } else {
       stopBearingLoop();
-      if (truckIconEl) {
-        truckIconEl.style.transform = (state && state.live && state.position && state.position.headingDeg != null)
-          ? `rotate(${state.position.headingDeg}deg)`
-          : '';
-      }
     }
+    updateTruckIconRotation();
+    syncCompass();
     const recenter = $('recenter');
     if (recenter) recenter.classList.toggle('is-on', follow);
     updateGuidance();
+  }
+
+  // Glissement manuel de la carte quand elle est tournee (3D suivi ou 2D Sud en haut) :
+  // le contenu suit le doigt depuis la position affichee, sans saut de rotation.
+  function bindCustomMapPan() {
+    const el = $('map');
+    if (!el) return;
+    let gesture = null;
+    el.addEventListener('pointerdown', (ev) => {
+      if (!customPanMode()) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea, .leaflet-control')) return;
+      if (gesture) { gesture.cancelled = true; return; } // deuxieme doigt : on laisse le pincement a Leaflet
+      gesture = { id: ev.pointerId, startX: ev.clientX, startY: ev.clientY, lastX: ev.clientX, lastY: ev.clientY, started: false, cancelled: false };
+      try { el.setPointerCapture(ev.pointerId); } catch (_) { /* rien */ }
+    });
+    el.addEventListener('pointermove', (ev) => {
+      const g = gesture;
+      if (!g || g.id !== ev.pointerId || g.cancelled) return;
+      if (!g.started) {
+        const tx = ev.clientX - g.startX;
+        const ty = ev.clientY - g.startY;
+        if (Math.hypot(tx, ty) < 8) return;
+        g.started = true;
+        if (follow) setFollow(false);
+        g.lastX = ev.clientX;
+        g.lastY = ev.clientY;
+        return;
+      }
+      const dx = ev.clientX - g.lastX;
+      const dy = ev.clientY - g.lastY;
+      g.lastX = ev.clientX;
+      g.lastY = ev.clientY;
+      if (!dx && !dy) return;
+      const south2d = !view3d && prefs.rotate === 'south';
+      map.panBy(south2d ? [dx, dy] : [-dx, -dy], { animate: false });
+      ev.preventDefault();
+    });
+    const end = (ev) => { if (gesture && (!ev || ev.pointerId === gesture.id)) gesture = null; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
   }
 
   /* ===================== Ecran maintenu allume (telephone) ===================== */

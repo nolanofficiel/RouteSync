@@ -74,7 +74,13 @@ strong, b, .speed-val, .metric-val, .clock-val { font-variant-numeric: tabular-n
   inset: 0;
   z-index: 0;
   background: #0a0d10;
+  touch-action: none;
 }
+/* 2D "Sud en haut" : la carte est tournee de 180 degres (le glissement est gere par app.js). */
+body.rot-south:not(.view-3d) .map { transform: rotate(180deg); }
+body.rot-south:not(.view-3d) .city-label-text,
+body.rot-south:not(.view-3d) .dest-pin-inner { transform: rotate(180deg); }
+.city-label-text { display: inline-block; }
 
 /* ===================== Vue 3D inclinee (facon GPS, sans ciel) ===================== */
 /* La carte est un grand plan projete en perspective : le bas est proche (camion),
@@ -217,14 +223,17 @@ body[data-status="paused"] .truck-marker .truck-icon { opacity: 0.72; }
 /* Marqueur destination (issue d'une vraie livraison) : epingle propre + etiquette sombre */
 .dest-marker { background: none; border: none; }
 .dest-marker .dest-pin {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
   transform: translate(-50%, -100%);
   margin-top: -6px;
   white-space: nowrap;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+.dest-marker .dest-pin-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform-origin: 50% 100%;
 }
 .dest-marker .dest-label {
   padding: 3px 10px;
@@ -442,6 +451,18 @@ body[data-status="stale"] .status-chip .dot { background: var(--red); }
 }
 .tool:hover, .tool:focus-visible { background: var(--panel-2); border-color: var(--line-2); outline: none; }
 .tool.is-on { border-color: var(--amber); color: var(--amber-2); }
+/* Boussole (telephone) : choisit la rotation de la carte (cap, nord, sud). */
+.tool-compass { display: none; }
+body.is-phone .tool-compass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 2px 0 0;
+}
+#compass-needle { transform-box: view-box; transform-origin: 50% 50%; transition: transform 0.1s linear; }
+.compass-mode { font-size: 7px; font-weight: 800; letter-spacing: 0.06em; line-height: 1; color: var(--muted); margin-top: -1px; }
 /* Le bouton Recentrer n'apparait que lorsque la carte n'est plus centree sur le camion. */
 body.is-following #recenter { display: none; }
 #recenter { border-color: rgba(255, 177, 0, 0.55); color: var(--amber-2); }
@@ -1050,11 +1071,17 @@ body.panels-hidden .side-col { display: none; }
     box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
-    transform: translateY(102%);
+    transform: translateY(100%);
     visibility: hidden;
-    transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.3, 1), visibility 0.3s;
+    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), visibility 0s linear 0.28s;
   }
-  body.sheet-open .panels { transform: translateY(0); visibility: visible; }
+  body.sheet-open .panels {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), visibility 0s linear 0s;
+  }
+  /* Pendant un glissement, la feuille suit le doigt sans transition. */
+  .panels.is-dragging { transition: none !important; visibility: visible !important; }
   .sheet-head {
     position: sticky;
     top: 0;
@@ -1065,6 +1092,7 @@ body.panels-hidden .side-col { display: none; }
     gap: 2px;
     padding: 0 0 8px;
     background: var(--panel-solid);
+    touch-action: none;
   }
   .sheet-grip {
     width: 100%;

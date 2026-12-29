@@ -95,6 +95,10 @@
     <div class="map-tools" role="group" aria-label="Carte">
       <button id="zoom-in" class="tool" type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
       <button id="zoom-out" class="tool" type="button" aria-label="Zoom arrière" title="Zoom arrière">−</button>
+      <button id="compass" class="tool tool-compass" type="button" aria-label="Rotation de la carte : cap du camion (navigation)" title="Rotation : cap du camion (navigation)">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g id="compass-needle"><path d="M12 2.5 15.2 12 12 21.5 8.8 12Z" fill="#e8eef4"/><path d="M12 2.5 15.2 12H8.8Z" fill="#ff5a5f"/></g></svg>
+        <span id="compass-mode" class="compass-mode">CAP</span>
+      </button>
       <button id="recenter" class="tool tool-recenter" type="button" aria-label="Recentrer sur le camion" title="Recentrer sur le camion">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
@@ -267,6 +271,6 @@
   </div>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
-  <script src="/app.js?v=1.17.0"></script>
+  <script src="/app.js?v=1.18.0"></script>
 </body>
 </html>
