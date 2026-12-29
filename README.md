@@ -91,10 +91,17 @@ Au démarrage, le serveur compagnon :
 
 Pour un lancement automatique à l'ouverture de session Windows : **Paramètres → Serveur compagnon → « Démarrer automatiquement avec Windows »**.
 
-## 4. Connexion depuis le téléphone
+## 4. Connexion depuis le téléphone : deux accès
+
+RouteSync a deux façons d'être ouvert :
+
+- **Réseau local** : sur le PC lui-même, ou sur un appareil connecté au même Wi-Fi. Ne fonctionne pas en 4G/5G.
+- **Accès depuis Internet** : pour le téléphone n'importe où (4G/5G, autre Wi-Fi), via un tunnel HTTPS Tailscale. C'est cet accès qu'il faut pour installer l'application avec Chrome.
+
+### Réseau local (PC ou même Wi-Fi)
 
 1. PC et téléphone sur le **même Wi-Fi**.
-2. Sur le téléphone, ouvrir `http://IP-DU-PC:2000` (l'adresse exacte est affichée dans **Paramètres → Téléphone & réseau local**, avec un bouton **Copier**).
+2. Sur le téléphone, ouvrir `http://IP-DU-PC:2000` (l'adresse exacte est affichée dans **Paramètres → Réseau local (ce PC)**, avec un bouton **Copier**).
 3. Lancer Euro Truck Simulator 2 et charger une partie. Le GPS se connecte tout seul (le plugin se charge au démarrage du jeu).
 4. Pour le plein écran : bouton plein écran en haut à droite, ou « Ajouter à l'écran d'accueil » (PWA).
 5. « Tester la communication » dans les Paramètres vérifie que le serveur voit bien le téléphone.
@@ -103,19 +110,9 @@ Pour un lancement automatique à l'ouverture de session Windows : **Paramètres 
 > (réseau privé). Ajoutez une règle si nécessaire :
 > `netsh advfirewall firewall add rule name="RouteSync COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=localsubnet`
 
-### Depuis un autre réseau (4G/5G, autre Wi-Fi) : adresse HTTPS Tailscale (recommandé, sans redirection)
+### Accès depuis Internet (4G/5G, autre Wi-Fi) : tunnel HTTPS Tailscale
 
-Utilisez l'adresse HTTPS affichée dans **Paramètres → Installer sur le téléphone (Chrome)** (exemple : `https://routesync.tailb9ce16.ts.net/?token=…`). Elle fonctionne depuis Internet (4G/5G, autre Wi-Fi) **sans aucune redirection de port sur la box**, avec un certificat valide et le jeton d'accès. Voir la section 6 (Tailscale Funnel).
-
-### Depuis un autre réseau : IP publique de la box (méthode de secours)
-
-1. Dans **Paramètres → Accès depuis Internet (IP de la box)**, cochez **Autoriser l'accès depuis Internet**. L'application génère un **jeton d'accès** (obligatoire en accès public) et affiche l'adresse à ouvrir, jeton compris : `http://IP-BOX:2000/?token=…`.
-2. Sur la box (interface d'administration, souvent `192.168.0.1` ou `192.168.1.1`), créez une **redirection de port** TCP : port externe `2000` (ou celui indiqué dans « Port externe ») → port `2000` de l'IP locale du PC (affichée dans Paramètres → Téléphone & réseau local). Selon la box : « NAT / PAT », « Redirection de ports », « Port forwarding ».
-3. Le Pare-feu Windows doit autoriser le port 2000 **depuis Internet** : la règle « RouteSync COMPANION SERVER (PORT 2000) » créée par l'installateur convient (toutes adresses). Si vous l'avez créée à la main avec `remoteip=localsubnet`, supprimez-la et recréez-la sans restriction : `netsh advfirewall firewall add rule name="RouteSync COMPANION SERVER (PORT 2000)" dir=in action=allow protocol=TCP localport=2000 remoteip=any` (en administrateur).
-4. Sur le téléphone en 4G/5G (Wi-Fi coupé), ouvrez l'adresse affichée : le jeton est mémorisé par le téléphone.
-5. Si le port externe n'est pas 2000, saisissez-le dans **Port externe** puis **OK**. Si l'IP publique change (redémarrage de la box), cliquez **Actualiser l'IP publique**.
-6. Si la box est en **CGNAT** (IP publique partagée par l'opérateur) ou si l'opérateur bloque les ports, la redirection ne fonctionne pas : utilisez un VPN (WireGuard, Tailscale).
-7. **Sécurité** : en accès public, le jeton est obligatoire pour l'API et le WebSocket (40 essais ratés maximum par adresse sur 5 minutes). Le trafic HTTP n'est pas chiffré : pour un usage régulier hors de chez soi, préférez HTTPS (`TLS_CERT`/`TLS_KEY` ou reverse proxy) ou un VPN. Désactivez l'accès public quand vous ne l'utilisez pas.
+Utilisez l'adresse HTTPS affichée dans **Paramètres → Accès depuis Internet — téléphone (4G/5G)** (exemple : `https://routesync.tailb9ce16.ts.net/?token=…`). Elle fonctionne depuis Internet (4G/5G, autre Wi-Fi) **sans aucun réglage de box**, avec un certificat valide et le jeton d'accès (obligatoire). Voir la section 6 (Tailscale Funnel).
 
 ## 5. Ce que voit l'écran GPS
 
@@ -141,10 +138,10 @@ viennent directement du jeu.
 
 ## 6. Paramètres, PWA et sécurité
 
-- **Paramètres** (`/settings.html`) : état jeu/plugin/lecteur de télémétrie intégré, état du réseau routier ETS2 (tracé bleu), adresses IP et port, test de communication, **Installer sur le téléphone (Chrome)** avec bouton **Configurer HTTPS (Tailscale)**, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
+- **Paramètres** (`/settings.html`) : état jeu/plugin/lecteur de télémétrie intégré, état du réseau routier ETS2 (tracé bleu), **Réseau local** (adresses, port, test), **Accès depuis Internet — téléphone (4G/5G)** avec bouton **Activer l'accès Internet (Tailscale)**, préférences d'affichage (panneaux, suivi camion, noms de villes, écran maintenu allumé), bouton **Effacer le tracé parcouru (jaune)**, démarrage automatique Windows, journal technique.
 - **PWA** : `manifest.webmanifest` + service worker (coque uniquement ; les données live et les tuiles ne sont jamais mises en cache). L'installation PWA (« Installer l'application » dans Chrome), le service worker et l'écran maintenu allumé nécessitent un **contexte sécurisé** (HTTPS ou `localhost`). En HTTP sur le réseau local, l'application fonctionne normalement (mode plein écran via le bouton ou le navigateur).
-- **Installer avec Chrome (HTTPS gratuit via Tailscale)** : dans **Paramètres → Installer sur le téléphone (Chrome)**, le bouton **Configurer HTTPS (Tailscale)** lance `tailscale funnel --bg --https=443 <port>` (Tailscale installé par winget s'il manque ; une ancienne configuration sur le port 8443 est migrée automatiquement). Si Funnel n'est pas encore activé sur le compte Tailscale, RouteSync ouvre le lien d'activation (un clic, une seule fois par compte). Une fois actif : jeton d'accès automatiquement activé et adresse `https://<nom-du-PC>.<tailnet>.ts.net/?token=…` affichée (sans numéro de port). Sur le téléphone, ouvrir cette adresse dans Chrome puis menu ⋮ → **Installer l'application** (l'application apparaît dans les applications, en plein écran). Chaque utilisateur a besoin de son propre compte Tailscale (gratuit) et de ce clic d'activation.
-- **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; aucun port de télémétrie exposé (lecteur local interne, sortie standard uniquement). L'accès depuis Internet (IP publique de la box) s'active dans Paramètres → Accès depuis Internet : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton.
+- **Accès depuis Internet et installer avec Chrome (Tailscale Funnel, gratuit)** : dans **Paramètres → Accès depuis Internet — téléphone (4G/5G)**, le bouton **Activer l'accès Internet (Tailscale)** lance `tailscale funnel --bg --https=443 <port>` (Tailscale installé par winget s'il manque ; une ancienne configuration sur le port 8443 est migrée automatiquement). Si Funnel n'est pas encore activé sur le compte Tailscale, RouteSync ouvre le lien d'activation (un clic, une seule fois par compte). Une fois actif : jeton d'accès automatiquement activé et adresse `https://<nom-du-PC>.<tailnet>.ts.net/?token=…` affichée (sans numéro de port). Sur le téléphone, ouvrir cette adresse dans Chrome puis menu ⋮ → **Installer l'application** (l'application apparaît dans les applications, en plein écran). Chaque utilisateur a besoin de son propre compte Tailscale (gratuit) et de ce clic d'activation.
+- **Sécurité par défaut** : le serveur n'accepte que les adresses privées (loopback, 10/8, 172.16/12, 192.168/16, IPv6 locales) ; aucune entête CORS sauf origines déclarées ; en-têtes `CSP`, `nosniff`, `X-Frame-Options DENY` ; aucun port de télémétrie exposé (lecteur local interne, sortie standard uniquement). L'accès depuis Internet passe par le tunnel HTTPS Tailscale (section suivante) : un jeton d'accès devient obligatoire (généré automatiquement, stocké dans `.cache/config.json`) ; le PC lui-même (localhost) n'a pas besoin du jeton. Aucune redirection de port sur la box n'est nécessaire.
 - **Jeton d'accès** : définir `ROUTESYNC_TOKEN=…` avant de lancer le serveur. L'API et le WebSocket exigent alors le jeton (entête `X-Gps-Token`, `Authorization: Bearer` ou `?token=`). L'application le demande et le mémorise. Ne pas lancer `npm start` avec le jeton sur un poste partagé sans raison.
 - **HTTPS local** : fournir `TLS_CERT` et `TLS_KEY` (fichiers PEM) pour servir directement en HTTPS.
 - **Accès distant (Internet)** : ne jamais exposer le port 2000 directement. Placer un reverse proxy HTTPS (Caddy, nginx) devant le serveur compagnon, avec un jeton `ROUTESYNC_TOKEN`, idéalement un VPN (Tailscale/WireGuard). Exemple Caddy :
@@ -185,8 +182,8 @@ viennent directement du jeu.
 | GET | `/api/route` | Tracé bleu : points `[x, z]` de l'itinéraire calculé (camion → destination), version, état du réseau routier. |
 | GET | `/api/trail` | Tracé jaune : segments `[x, z]` du chemin déjà parcouru (positions réelles enregistrées). |
 | POST | `/api/trail/clear` | Efface le tracé jaune enregistré. |
-| GET | `/api/access` | État de l'accès depuis Internet : activé, jeton, IP publique de la box, port externe, adresses prêtes à ouvrir (avec jeton). |
-| POST | `/api/access` | Active/désactive l'accès depuis Internet (`{"publicAccess":true}`) ou change le port externe (`{"publicPort":2000}`). |
+| GET | `/api/access` | Jeton d'accès et informations réseau (avancé ; l'accès Internet passe par le tunnel Tailscale, plus besoin de redirection de box). |
+| POST | `/api/access` | Ancienne méthode par IP publique de la box (avancé, sans bouton dans Paramètres) : active/désactive l'accès public ou change le port externe. |
 | GET | `/tiles/{z}/{x}/{y}.png` | Tuiles de la carte ETS2 (cache `.cache/tiles`). |
 | POST | `/api/ping` | Test de communication (renvoie l'IP vue par le serveur). |
 | POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin, lance le lecteur de télémétrie intégré et prépare HTTPS (Tailscale Funnel) ; renvoie la liste des étapes. |
@@ -205,8 +202,8 @@ viennent directement du jeu.
 | --- | --- |
 | « JEU DÉCONNECTÉ » alors que le jeu tourne | Le plugin n'était pas présent au lancement du jeu : relancez ETS2. Vérifiez `game.log.txt` : ligne `loading 'trucksim-gps-telemetry'`. |
 | « DONNÉES INDISPONIBLES » | Lecteur de télémétrie intégré arrêté : le serveur compagnon le relance ; sinon bouton « Démarrer la télémétrie » ou « Installer / réparer la télémétrie », puis consultez Paramètres → Journal. |
-| Téléphone : page inaccessible | Même Wi-Fi ? Pare-feu Windows port 2000 ? Bonne IP (Paramètres → Téléphone & réseau) ? |
-| Chrome : « Impossible d'installer l'application » | Chrome exige une adresse HTTPS : Paramètres → Installer sur le téléphone (Chrome) → **Configurer HTTPS (Tailscale)**, activer Funnel via le lien (un clic), puis ouvrir l'adresse `https://…ts.net/?token=…` dans Chrome et choisir ⋮ → **Installer l'application**. |
+| Téléphone : page inaccessible | Même Wi-Fi ? Pare-feu Windows port 2000 ? Bonne IP (Paramètres → Réseau local (ce PC)) ? En 4G/5G, activez d'abord l'accès depuis Internet (Tailscale) et utilisez l'adresse HTTPS. |
+| Chrome : « Impossible d'installer l'application » | Chrome exige une adresse HTTPS : Paramètres → Accès depuis Internet — téléphone (4G/5G) → **Activer l'accès Internet (Tailscale)**, activer Funnel via le lien (un clic), puis ouvrir l'adresse `https://…ts.net/?token=…` dans Chrome et choisir ⋮ → **Installer l'application**. |
 | Carte sans tuiles | Le premier affichage d'une zone télécharge les tuiles depuis GitHub (Internet requis une fois, puis cache local `.cache/tiles`). |
 | Tracé bleu absent pendant une livraison | Le réseau routier ETS2 se télécharge une seule fois (~62 Mo, cache `.cache/roads`, état visible dans Paramètres → Réseau routier ETS2). Sans Internet, l'itinéraire calculé reste indisponible ; distance et temps du jeu restent affichés. Le tracé réapparaît dès que le réseau est prêt. |
 | Plugin non détecté | Les DLL doivent être exactement celles de `tools/trucksim/plugins` (`bin\win_x64\plugins` et `win_x86\plugins`), puis relancer le jeu. |

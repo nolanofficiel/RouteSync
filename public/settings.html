@@ -73,10 +73,10 @@
       <p class="set-note">La télémétrie est intégrée à RouteSync : le lecteur RouteSyncTelemetry.exe lit la mémoire partagée du plugin installé dans le jeu. Aucun serveur externe n'est installé sur le PC. RouteSync le relance automatiquement s'il s'arrête.</p>
     </section>
 
-    <!-- Reseau / telephone -->
+    <!-- Reseau local -->
     <section class="card set-card" aria-labelledby="h-net">
-      <div class="card-head"><span id="h-net" class="card-kicker">TÉLÉPHONE &amp; RÉSEAU LOCAL</span></div>
-      <p class="set-note">Ouvrez cette adresse dans le navigateur du téléphone (Chrome ou Firefox), sur le même Wi-Fi que le PC :</p>
+      <div class="card-head"><span id="h-net" class="card-kicker">RÉSEAU LOCAL (CE PC)</span></div>
+      <p class="set-note">Adresse à ouvrir sur ce PC (ou sur un appareil sur le même Wi-Fi). Le réseau local ne fonctionne pas en 4G/5G : pour utiliser le téléphone à distance, prenez l'accès depuis Internet ci-dessous.</p>
       <div id="urls" class="url-list"><span class="muted">Recherche de l'adresse du PC…</span></div>
       <div class="set-row">
         <button id="btn-ping" class="btn btn-small" type="button">Tester la communication</button>
@@ -85,40 +85,22 @@
       <div class="kv-grid">
         <div class="kv"><span class="k">Port du serveur compagnon</span><span class="v" id="d-port">—</span></div>
         <div class="kv"><span class="k">Protocole</span><span class="v" id="d-proto">—</span></div>
-        <div class="kv"><span class="k">Accès réseau</span><span class="v" id="d-lan">—</span></div>
         <div class="kv"><span class="k">Jeton d'accès</span><span class="v" id="d-token">—</span></div>
         <div class="kv"><span class="k">Appareils connectés en direct</span><span class="v" id="d-ws">—</span></div>
       </div>
-      <div class="card-head" style="margin-top:14px"><span class="card-kicker">INSTALLER SUR LE TÉLÉPHONE (CHROME)</span></div>
-      <p class="set-note">Pour « Installer l'application » dans Chrome (et le mode plein écran), le téléphone a besoin d'une adresse <b>HTTPS</b>. RouteSync la prépare automatiquement avec Tailscale (Funnel) : un seul clic, puis ouvre l'adresse HTTPS sur le téléphone.</p>
-      <div class="kv-grid">
-        <div class="kv"><span class="k">Installation Chrome (HTTPS)</span><span class="v" id="d-https">—</span></div>
-        <div class="kv"><span class="k">Adresse HTTPS à ouvrir sur le téléphone</span><span class="v mono" id="d-httpsurl">—</span></div>
-      </div>
-      <div class="set-row">
-        <button id="btn-https" class="btn btn-small" type="button">Configurer HTTPS (Tailscale)</button>
-        <span id="https-msg" class="set-dim">Ouvre l'adresse HTTPS nécessaire à « Installer l'application » dans Chrome.</span>
-      </div>
     </section>
 
-    <!-- Acces depuis Internet (IP de la box) -->
-    <section class="card set-card" aria-labelledby="h-public">
-      <div class="card-head"><span id="h-public" class="card-kicker">ACCÈS DEPUIS INTERNET (IP DE LA BOX)</span></div>
-      <p class="set-note"><b>Méthode simple, sans redirection de box :</b> l'adresse HTTPS Tailscale (section « Installer sur le téléphone (Chrome) » ci-dessus) fonctionne depuis Internet en 4G/5G ou sur n'importe quel Wi-Fi. Pour passer par l'IP publique de la box (méthode ci-dessous) : activez l'accès, puis créez une <b>redirection de port</b> sur votre box (TCP, port externe → port 2000 de ce PC). Un jeton d'accès est alors obligatoire ; l'adresse affichée le contient déjà. Si l'IP publique change (redémarrage de la box), cliquez « Actualiser l'IP publique ».</p>
-      <label class="set-toggle"><input type="checkbox" id="pref-public"><span><b>Autoriser l'accès depuis Internet</b><em>Le serveur accepte les connexions venant de l'IP publique de la box (redirection de port), avec jeton obligatoire.</em></span></label>
-      <div id="public-box" hidden>
-        <div class="kv-grid">
-          <div class="kv"><span class="k">IP publique de la box</span><span class="v" id="pub-ip">—</span></div>
-          <div class="kv"><span class="k">Port externe (redirigé vers le port 2000 du PC)</span><span class="v"><input id="pub-port" class="input pub-port-input" type="number" min="1" max="65535" inputmode="numeric" aria-label="Port externe"> <button id="btn-public-port" class="btn btn-small btn-ghost" type="button">OK</button></span></div>
-        </div>
-        <p class="set-note">Adresse à ouvrir sur le téléphone (elle contient le jeton d'accès) :</p>
-        <div id="public-urls" class="url-list"></div>
-        <div class="set-row">
-          <button id="btn-public-refresh" class="btn btn-small btn-ghost" type="button">Actualiser l'IP publique</button>
-          <span id="public-msg" class="set-dim"></span>
-        </div>
-        <p class="set-note">Test : coupez le Wi-Fi du téléphone (4G/5G) et ouvrez l'adresse. Le pare-feu Windows doit autoriser le port 2000 depuis Internet : la règle « RouteSync COMPANION SERVER (PORT 2000) » créée par l'installateur convient ; si vous l'avez créée à la main avec la restriction « sous-réseau local », recréez-la sans restriction.</p>
-        <p class="set-note">Ne partagez pas cette adresse : le jeton donne accès au GPS et aux commandes du serveur. Si la box est en CGNAT (IP publique partagée par l'opérateur), la redirection ne fonctionnera pas : utilisez un VPN.</p>
+    <!-- Acces depuis Internet -->
+    <section class="card set-card" aria-labelledby="h-internet">
+      <div class="card-head"><span id="h-internet" class="card-kicker">ACCÈS DEPUIS INTERNET — TÉLÉPHONE (4G/5G)</span></div>
+      <p class="set-note">C'est cet accès qui permet d'utiliser RouteSync sur le téléphone depuis n'importe où (4G/5G, autre Wi-Fi) et d'installer l'application avec Chrome. RouteSync crée un tunnel sécurisé avec Tailscale Funnel : aucun réglage de box, jeton d'accès obligatoire.</p>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">Accès depuis Internet (tunnel HTTPS)</span><span class="v" id="d-https">—</span></div>
+        <div class="kv"><span class="k">Adresse Internet à ouvrir sur le téléphone</span><span class="v mono" id="d-httpsurl">—</span></div>
+      </div>
+      <div class="set-row">
+        <button id="btn-https" class="btn btn-small" type="button">Activer l'accès Internet (Tailscale)</button>
+        <span id="https-msg" class="set-dim">Crée l'adresse HTTPS sécurisée, utilisable en 4G/5G et pour « Installer l'application » dans Chrome.</span>
       </div>
     </section>
 

@@ -197,12 +197,12 @@
     const tr = diag.trail || {};
     $('trail-note').textContent = tr.count ? `${tr.count} points enregistrés.` : 'Aucun trajet enregistré pour le moment.';
 
-    // HTTPS pour installer l'application sur le telephone (Chrome)
+    // Acces depuis Internet (tunnel HTTPS Tailscale)
     const h = diag.https || {};
-    if (h.active && h.url) setClassVal($('d-https'), 'Prêt (HTTPS actif)', 'ok');
+    if (h.active && h.url) setClassVal($('d-https'), 'Actif (HTTPS)', 'ok');
     else if (!h.installed) setClassVal($('d-https'), 'Tailscale non installé sur le PC', 'warn');
     else if (!h.connected) setClassVal($('d-https'), 'Tailscale non connecté', 'warn');
-    else setClassVal($('d-https'), 'Non configuré (bouton ci-dessous)', 'warn');
+    else setClassVal($('d-https'), 'Non activé (bouton ci-dessous)', 'warn');
     $('d-httpsurl').textContent = h.urlWithToken || h.url || '—';
 
     // Reseau
@@ -210,9 +210,7 @@
     $('d-port').textContent = String(diag.port);
     $('d-proto').textContent = diag.protocol === 'https' ? 'HTTPS (TLS actif)' : 'HTTP (réseau local)';
     const sec = diag.security || {};
-    const lanOnly = sec.lanOnly !== false;
-    setClassVal($('d-lan'), lanOnly ? 'Réseau local uniquement (adresses privées)' : 'Ouvert depuis Internet (IP de la box, jeton obligatoire)', lanOnly ? 'ok' : 'warn');
-    setClassVal($('d-token'), sec.tokenRequired ? "Requis (accès public ou ROUTESYNC_TOKEN)" : 'Non requis (réseau local)', sec.tokenRequired ? 'ok' : '');
+    setClassVal($('d-token'), sec.tokenRequired ? "Requis (accès Internet activé)" : 'Non requis (réseau local)', sec.tokenRequired ? 'ok' : '');
     $('d-ws').textContent = String(diag.wsClients ?? 0);
 
     // Serveur
@@ -340,19 +338,19 @@
     }
   });
 
-  // Configurer HTTPS (Tailscale Funnel) pour installer l'application sur le telephone avec Chrome.
+  // Activer l'acces depuis Internet (tunnel HTTPS Tailscale Funnel) pour le telephone.
   $('btn-https').addEventListener('click', async () => {
     const btn = $('btn-https');
     const msg = $('https-msg');
     const old = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Configuration HTTPS…';
-    msg.textContent = 'Configuration en cours…';
+    btn.textContent = 'Activation…';
+    msg.textContent = 'Activation en cours…';
     msg.className = 'set-dim';
     try {
       const r = await api('/api/https/setup', { method: 'POST', body: '{}' });
       if (r.ok) {
-        msg.textContent = `HTTPS actif : ouvrez ${r.url} sur le téléphone (Chrome), puis menu ⋮ → « Installer l'application ».`;
+        msg.textContent = `Accès Internet actif : ouvrez ${r.url} sur le téléphone (Chrome), puis menu ⋮ → « Installer l'application ».`;
         msg.className = 'v ok';
       } else if (r.enableUrl) {
         msg.textContent = 'Activez Funnel dans Tailscale (un clic) : ';
@@ -362,7 +360,7 @@
         a.rel = 'noopener noreferrer';
         a.textContent = 'activer Funnel';
         msg.appendChild(a);
-        msg.appendChild(document.createTextNode(", puis cliquez à nouveau sur « Configurer HTTPS »."));
+        msg.appendChild(document.createTextNode(", puis cliquez à nouveau sur « Activer l'accès Internet »."));
         msg.className = 'v warn';
         window.open(r.enableUrl, '_blank', 'noopener');
       } else {
@@ -534,127 +532,23 @@
     }
   });
 
-  // Acces depuis Internet (IP publique de la box + redirection de port).
-  function renderPublicUrls(urls) {
-    const box = $('public-urls');
-    box.innerHTML = '';
-    if (!urls.length) {
-      const span = document.createElement('span');
-      span.className = 'muted';
-      span.textContent = "IP publique introuvable pour le moment (connexion Internet du PC ?). Cliquez « Actualiser l'IP publique ».";
-      box.appendChild(span);
-      return;
-    }
-    for (const url of urls) {
-      const row = document.createElement('div');
-      row.className = 'url-item';
-      const text = document.createElement('span');
-      text.className = 'url-text';
-      text.textContent = url;
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.className = 'btn btn-small btn-ghost';
-      copy.textContent = 'Copier';
-      copy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(url);
-          copy.textContent = 'Copié ✓';
-        } catch (_) {
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-          copy.textContent = 'Sélectionné';
-        }
-        setTimeout(() => { copy.textContent = 'Copier'; }, 1800);
-      });
-      row.appendChild(text);
-      row.appendChild(copy);
-      box.appendChild(row);
-    }
-  }
-
-  function renderAccess(info) {
-    accessInfo = info;
-    const el = $('pref-public');
-    el.checked = Boolean(info.publicAccess);
-    el.disabled = Boolean(info.forcedByEnv);
-    $('public-box').hidden = !info.publicAccess;
-    $('pub-ip').textContent = info.publicIp || 'Indisponible';
-    const portInput = $('pub-port');
-    if (document.activeElement !== portInput) portInput.value = String(info.publicPort || info.serverPort || 2000);
-    renderPublicUrls(info.publicUrl ? [info.publicUrl] : []);
-    // Les adresses locales affichent aussi le jeton d'acces.
-    ursRendered = '';
-    if (lastDiag) renderUrls(lastDiag);
-  }
-
+  // Jeton d'acces pour completer les adresses locales (l'acces Internet est gere par le tunnel Tailscale).
   let accessBusy = false;
-  async function refreshAccess(force) {
+  async function refreshAccess() {
     if (accessBusy) return;
     accessBusy = true;
     try {
-      renderAccess(await api(`/api/access${force ? '?refresh=1' : ''}`));
+      const info = await api('/api/access');
+      const changed = !accessInfo || accessInfo.token !== info.token;
+      accessInfo = info;
+      if (changed) {
+        ursRendered = '';
+        if (lastDiag) renderUrls(lastDiag);
+      }
     } catch (_) { /* jeton requis : le cadre jeton s'affiche deja */ } finally {
       accessBusy = false;
     }
   }
-
-  $('pref-public').addEventListener('change', async (ev) => {
-    const wanted = ev.target.checked;
-    const msg = $('public-msg');
-    ev.target.disabled = true;
-    try {
-      const info = await api('/api/access', { method: 'POST', body: JSON.stringify({ publicAccess: wanted }) });
-      renderAccess(info);
-      msg.textContent = info.publicAccess
-        ? "Accès depuis Internet activé. Créez la redirection de port sur la box, puis ouvrez l'adresse ci-dessus sur le téléphone."
-        : 'Accès depuis Internet désactivé.';
-      msg.className = 'v ok';
-      logsKey = '';
-      refreshDiag();
-    } catch (err) {
-      ev.target.checked = !wanted;
-      ev.target.disabled = false;
-      msg.textContent = `Modification impossible : ${err.message}`;
-      msg.className = 'v ko';
-    }
-  });
-
-  $('btn-public-refresh').addEventListener('click', async () => {
-    const msg = $('public-msg');
-    msg.textContent = 'Recherche de l’IP publique…';
-    msg.className = 'set-dim';
-    await refreshAccess(true);
-    if (accessInfo && accessInfo.publicIp) {
-      msg.textContent = `IP publique : ${accessInfo.publicIp}`;
-      msg.className = 'v ok';
-    } else {
-      msg.textContent = 'IP publique introuvable.';
-      msg.className = 'v ko';
-    }
-  });
-
-  $('btn-public-port').addEventListener('click', async () => {
-    const port = Number($('pub-port').value);
-    const msg = $('public-msg');
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      msg.textContent = 'Port invalide (1 à 65535).';
-      msg.className = 'v ko';
-      return;
-    }
-    try {
-      const info = await api('/api/access', { method: 'POST', body: JSON.stringify({ publicPort: port }) });
-      renderAccess(info);
-      msg.textContent = `Port externe enregistré : ${port}.`;
-      if (port !== info.serverPort) msg.textContent += ` Sur la box, redirigez le port ${port} vers le port ${info.serverPort} de ce PC.`;
-      msg.className = 'v ok';
-    } catch (err) {
-      msg.textContent = `Enregistrement impossible : ${err.message}`;
-      msg.className = 'v ko';
-    }
-  });
 
   refreshDiag();
   setInterval(refreshDiag, 2000);
