@@ -522,22 +522,32 @@
     if (!Number.isFinite(px0) || !Number.isFinite(pz0)) return null;
     const navDist = Number.isFinite(s.navigation.distanceM) && s.navigation.distanceM >= 0 ? s.navigation.distanceM : null;
 
-    // Le trace du serveur est [position du camion, ...geometrie du reseau routier, destination].
-    // Le premier et le dernier segment sont des raccords hors reseau (entree/sortie de depot) :
-    // on ne calcule les manoeuvres que sur la vraie geometrie routiere, sinon un raccord qui
-    // repart en arriere ferait afficher un faux demi-tour.
-    const road = routePoints.slice(1, -1);
-    if (road.length < 2) {
-      return navDist != null && navDist <= 1500 ? { next: { type: 'arrival', distM: navDist }, after: null } : null;
+    // Trace serveur : [position du camion, ...noeuds du reseau, destination].
+    // Le dernier segment est un raccord hors reseau vers le point de livraison : il compte
+    // pour la distance d'arrivee mais pas pour la detection des virages. Si le premier
+    // raccord repart en arriere (noeud choisi derriere le camion), on l'ignore aussi pour
+    // eviter un faux demi-tour au demarrage.
+    let routePts = routePoints.slice();
+    if (routePts.length >= 3) {
+      const ax = routePts[1][0] - routePts[0][0];
+      const az = routePts[1][1] - routePts[0][1];
+      const bx = routePts[2][0] - routePts[1][0];
+      const bz = routePts[2][1] - routePts[1][1];
+      const la = Math.hypot(ax, az);
+      const lb = Math.hypot(bx, bz);
+      if (la > 0.5 && lb > 0.5 && la < 250 && (ax * bx + az * bz) / (la * lb) < -0.5) {
+        routePts = routePts.slice(1);
+      }
     }
+    if (routePts.length < 2) return null;
 
-    // Point le plus proche du camion sur la geometrie routiere et direction en ce point.
+    // Point le plus proche du camion sur le trace et direction en ce point.
     let best = null;
-    for (let i = 0; i < road.length - 1; i++) {
-      const ax = road[i][0];
-      const az = road[i][1];
-      const bx = road[i + 1][0];
-      const bz = road[i + 1][1];
+    for (let i = 0; i < routePts.length - 1; i++) {
+      const ax = routePts[i][0];
+      const az = routePts[i][1];
+      const bx = routePts[i + 1][0];
+      const bz = routePts[i + 1][1];
       const dx = bx - ax;
       const dz = bz - az;
       const len2 = dx * dx + dz * dz;
@@ -549,14 +559,14 @@
       if (best && dist2 >= best.dist2) continue;
       const ux = len2 > 1e-9 ? dx / Math.sqrt(len2) : 0;
       const uz = len2 > 1e-9 ? dz / Math.sqrt(len2) : 0;
-      best = { seg: i, qx, qz, dist2, ux, uz, remaining: 0 };
+      best = { seg: i, qx, qz, dist2, ux, uz };
     }
     if (!best) return null;
     if (Math.sqrt(best.dist2) > 600) return null; // trop loin de l'itineraire : guidage masque
 
     const path = [[best.qx, best.qz]];
-    for (let i = best.seg + 1; i < road.length; i++) {
-      const p = road[i];
+    for (let i = best.seg + 1; i < routePts.length; i++) {
+      const p = routePts[i];
       const last = path[path.length - 1];
       if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.4) path.push(p);
     }
@@ -590,57 +600,76 @@
       return len > 1e-6 ? [dx / len, dz / len] : null;
     };
 
-    // Echelle monde -> metres : le trace geometrique et la distance restante du jeu
-    // decrivent le meme trajet. Repli : 24,13 m par unite (echelle ETS2 constatee).
-    let scale = 24.13;
+    // Echelle monde -> metres. En temps normal la distance restante du jeu et le trace
+    // decrivent le meme trajet (environ 12,5 m par unite ETS2). Quand la valeur du jeu
+    // est doublee (ratio ~25), on divise par deux. Repli : 12,5 m par unite.
+    let scale = 12.5;
     if (navDist) {
       const ratio = navDist / total;
-      if (ratio > 4 && ratio < 120) scale = ratio;
+      if (ratio >= 6 && ratio <= 16) scale = ratio;
+      else if (ratio > 18 && ratio <= 40) scale = ratio / 2;
     }
 
-    // Detection des virages : angle entre la direction avant et la direction apres,
-    // sur une fenetre de 12 unites de route de chaque cote.
-    const win = 12;
-    const maneuvers = [];
-    let nextAt = 10;
-    for (let d = 15; d < total - 8; d += 3) {
-      if (d < nextAt) continue;
+    // Detection des virages : angle entre la direction avant et la direction apres sur
+    // 20 unites de part et d'autre. On garde les maxima locaux d'au moins 35 degres :
+    // les courbes legeres d'autoroute et les petits raccords d'echangeur sont ignores.
+    const win = 20;
+    const endGap = Math.hypot(
+      routePts[routePts.length - 1][0] - routePts[routePts.length - 2][0],
+      routePts[routePts.length - 1][1] - routePts[routePts.length - 2][1]
+    );
+    const scanEnd = total - endGap - 6;
+    const angAt = (d) => {
       const a = dirAt(Math.max(0, d - win), d);
       const b = dirAt(d, Math.min(total, d + win));
-      if (!a || !b) continue;
+      if (!a || !b) return 0;
       const cross = a[0] * b[1] - a[1] * b[0];
       const dot = a[0] * b[0] + a[1] * b[1];
-      const angDeg = (Math.atan2(cross, dot) * 180) / Math.PI;
-      if (Math.abs(angDeg) < 25) continue;
+      return (Math.atan2(cross, dot) * 180) / Math.PI;
+    };
+    const profile = [];
+    for (let d = 12; d < scanEnd; d += 2) profile.push({ d, ang: angAt(d) });
+    const maneuvers = [];
+    for (let i = 0; i < profile.length; i++) {
+      const angDeg = profile[i].ang;
+      if (Math.abs(angDeg) < 35) continue;
+      let isPeak = true;
+      for (let j = Math.max(0, i - 6); j <= Math.min(profile.length - 1, i + 6); j++) {
+        if (j === i) continue;
+        const other = Math.abs(profile[j].ang);
+        if (other > Math.abs(angDeg) + 0.01 || (other >= Math.abs(angDeg) - 0.01 && j < i)) {
+          isPeak = false;
+          break;
+        }
+      }
+      if (!isPeak) continue;
+      if (maneuvers.length && profile[i].d - maneuvers[maneuvers.length - 1].d < 35) continue;
       let type;
       if (Math.abs(angDeg) >= 150) type = 'uturn';
       else if (Math.abs(angDeg) >= 50) type = angDeg > 0 ? 'right' : 'left';
       else type = angDeg > 0 ? 'slight-right' : 'slight-left';
-      maneuvers.push({ d, type });
-      nextAt = d + 22;
+      maneuvers.push({ d: profile[i].d, type });
     }
 
     const distM = (units) => Math.max(0, units * scale);
+    const remainingM = distM(total);
     let next = null;
     let after = null;
-    if (maneuvers.length) {
-      const first = maneuvers[0];
+    const first = maneuvers[0];
+    if (first) {
       const firstDist = distM(first.d);
-      if (navDist != null && firstDist > navDist - 40) {
-        next = { type: 'arrival', distM: navDist };
-      } else if (firstDist > 2000) {
-        // Le prochain virage est loin : on annonce la continuite tout droit.
-        next = { type: 'straight', distM: firstDist };
-        after = { type: first.type };
+      if (remainingM <= 300 && firstDist >= remainingM - 30) {
+        next = { type: 'arrival', distM: remainingM };
       } else {
         next = { type: first.type, distM: firstDist };
-        after = maneuvers[1] ? { type: maneuvers[1].type } : { type: 'arrival' };
+        const second = maneuvers[1];
+        // « Puis » seulement si le virage suivant est proche (sinon l'info serait trompeuse).
+        if (second && second.d - first.d <= 250) after = { type: second.type };
       }
-    } else if (navDist != null && navDist <= 300) {
-      next = { type: 'arrival', distM: navDist };
+    } else if (remainingM <= 300) {
+      next = { type: 'arrival', distM: remainingM };
     } else {
-      next = { type: 'straight', distM: navDist != null ? navDist : distM(total) };
-      after = { type: 'arrival' };
+      next = { type: 'straight', distM: remainingM };
     }
     return { next, after };
   }

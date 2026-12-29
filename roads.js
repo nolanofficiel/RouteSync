@@ -425,25 +425,33 @@ const round1 = (v) => Math.round(v * 10) / 10;
 function route(fromX, fromZ, toX, toZ) {
   if (!status.loaded || !net) return null;
   if (![fromX, fromZ, toX, toZ].every((v) => Number.isFinite(v))) return null;
-  const starts = nearestNodes(fromX, fromZ, 3);
-  const goals = nearestNodes(toX, toZ, 10);
+  const starts = nearestNodes(fromX, fromZ, 6);
+  const goals = nearestNodes(toX, toZ, 5);
   if (!starts.length || !goals.length) return null;
-  let sol = null;
-  let usedStart = null;
-  let usedGoal = null;
-  outer:
+  // On choisit le depart qui donne le trajet total le plus court (raccord de depart +
+  // route + raccord d'arrivee). Sinon le premier noeud essaye peut etre derriere le
+  // camion et imposer un crochet en sens inverse au debut du trace. On affine ensuite
+  // avec les autres noeuds d'arrivee proches pour le depart retenu.
+  let bestStart = null;
   for (const s of starts) {
     for (const g of goals) {
       const r = astar(s.node, g.node);
-      if (r) {
-        sol = r;
-        usedStart = s;
-        usedGoal = g;
-        break outer;
-      }
+      if (!r) continue;
+      const total = s.dist + r.weight + g.dist;
+      if (!bestStart || total < bestStart.total) bestStart = { total, s, g, r };
+      break;
     }
   }
-  if (!sol) return null;
+  if (!bestStart) return null;
+  let best = bestStart;
+  for (const g of goals) {
+    if (g === bestStart.g) continue;
+    const r = astar(bestStart.s.node, g.node);
+    if (!r) continue;
+    const total = bestStart.s.dist + r.weight + g.dist;
+    if (total < best.total) best = { total, s: bestStart.s, g, r };
+  }
+  const sol = best.r;
   const raw = sol.edges.length ? edgesToPoints(sol.edges) : [];
   const full = [[fromX, fromZ], ...raw, [toX, toZ]];
   if (full.length < 2) return null;
@@ -452,8 +460,8 @@ function route(fromX, fromZ, toX, toZ) {
   return {
     points,
     lengthUnits: Math.round(sol.weight),
-    startSnap: Math.round(usedStart.dist),
-    endSnap: Math.round(usedGoal.dist),
+    startSnap: Math.round(best.s.dist),
+    endSnap: Math.round(best.g.dist),
   };
 }
 
