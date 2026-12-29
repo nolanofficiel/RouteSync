@@ -236,6 +236,17 @@
       </span>
     </div>
 
+    <!-- Notification d'installation (telephone, PWA non installee) -->
+    <div id="install-notice" class="install-notice" hidden role="status" aria-live="polite">
+      <img class="install-notice-icon" src="/icons/icon-192.png" alt="" width="36" height="36">
+      <div class="install-notice-text">
+        <strong>Installer RouteSync sur ce téléphone</strong>
+        <span id="install-notice-detail">Ajoutez l'application à l'écran d'accueil.</span>
+      </div>
+      <button id="install-notice-btn" class="install-notice-btn" type="button" hidden>Installer</button>
+      <button id="install-notice-close" class="install-notice-close" type="button" aria-label="Plus tard">✕</button>
+    </div>
+
     <!-- Superposition etats non connectes -->
     <div id="overlay" class="overlay" hidden>
       <div class="overlay-card" role="alertdialog" aria-labelledby="overlay-title" aria-describedby="overlay-text">
@@ -271,6 +282,6 @@
   </div>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
-  <script src="/app.js?v=1.18.1"></script>
+  <script src="/app.js?v=1.19.0"></script>
 </body>
 </html>

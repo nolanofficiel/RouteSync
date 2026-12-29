@@ -1625,6 +1625,80 @@
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', onResize);
 
+  /* ===================== Notification d'installation (PWA) ===================== */
+
+  // Sur telephone, si l'application n'est pas installee : petite notification avec
+  // le bouton « Installer » quand le navigateur fournit son invite native, sinon
+  // l'instruction du menu (Partager sur iPhone, menu du navigateur ailleurs).
+  // « Plus tard » la masque 7 jours ; elle disparait definitivement apres installation.
+  (function initInstallNotice() {
+    const box = $('install-notice');
+    if (!box || !IS_PHONE) return;
+    const isStandalone = () => {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches ||
+          window.navigator.standalone === true;
+      } catch (_) { return false; }
+    };
+    if (isStandalone()) return;
+    const KEY = 'routesync:install-notice';
+    const WEEK = 7 * 24 * 60 * 60 * 1000;
+    try {
+      const saved = localStorage.getItem(KEY);
+      if (saved === 'installed') return;
+      const t = Number(saved || 0);
+      if (t && Date.now() - t < WEEK) return;
+    } catch (_) { /* stockage indisponible */ }
+    const btn = $('install-notice-btn');
+    const detail = $('install-notice-detail');
+    const closeBtn = $('install-notice-close');
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let deferredPrompt = null;
+    let hiddenByUser = false;
+    const hide = (remember) => {
+      box.hidden = true;
+      hiddenByUser = true;
+      if (remember) { try { localStorage.setItem(KEY, String(Date.now())); } catch (_) { /* stockage indisponible */ } }
+    };
+    const show = () => {
+      if (hiddenByUser || isStandalone()) return;
+      box.hidden = false;
+    };
+    if (closeBtn) closeBtn.addEventListener('click', () => hide(true));
+    if (btn) btn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      const ev = deferredPrompt;
+      deferredPrompt = null;
+      hide(true);
+      try { ev.prompt(); await ev.userChoice; } catch (_) { /* invite refusee */ }
+    });
+    window.addEventListener('beforeinstallprompt', (ev) => {
+      ev.preventDefault();
+      deferredPrompt = ev;
+      if (hiddenByUser) return;
+      if (detail) detail.textContent = "Ajoutez l'application à l'écran d'accueil.";
+      if (btn) btn.hidden = false;
+      show();
+    });
+    window.addEventListener('appinstalled', () => {
+      box.hidden = true;
+      hiddenByUser = true;
+      try { localStorage.setItem(KEY, 'installed'); } catch (_) { /* stockage indisponible */ }
+    });
+    window.setTimeout(() => {
+      if (hiddenByUser || deferredPrompt) return;
+      if (detail) {
+        if (isIOS) detail.textContent = 'Touchez Partager puis « Sur l’écran d’accueil ».';
+        else if (/Android/.test(ua)) detail.textContent = 'Menu ⋮ puis « Installer l’application ».';
+        else detail.textContent = 'Menu du navigateur puis « Installer l’application ».';
+      }
+      if (btn) btn.hidden = true;
+      show();
+    }, 1800);
+  })();
+
   /* ===================== Service worker (PWA) ===================== */
 
   if ('serviceWorker' in navigator && window.isSecureContext) {

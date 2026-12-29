@@ -888,6 +888,58 @@ body.panels-hidden .side-col { display: none; }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ===================== Notification d'installation (telephone) ===================== */
+
+.install-notice {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(186px + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(430px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  background: #1a2026;
+  border: 1px solid var(--amber);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  animation: install-notice-in 0.25s ease-out;
+}
+.install-notice-icon { width: 36px; height: 36px; border-radius: 9px; flex: none; }
+.install-notice-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.install-notice-text strong { font-size: 12.5px; line-height: 1.25; }
+.install-notice-text span { font-size: 11.5px; line-height: 1.3; color: var(--muted); }
+.install-notice-btn {
+  flex: none;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 9px;
+  background: var(--amber);
+  color: #16120a;
+  font-size: 12px;
+  font-weight: 800;
+}
+.install-notice-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+@keyframes install-notice-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (orientation: landscape) {
+  .install-notice { display: none !important; }
+}
+
 /* ===================== Barre du bas (telephone portrait) ===================== */
 
 /* Petit trait (poignee) pour monter ou redescendre la feuille du bas. */
@@ -999,6 +1051,7 @@ body.panels-hidden .side-col { display: none; }
 @media (orientation: portrait) {
   .phone-bar { display: flex; }
   body.sheet-open .phone-bar { visibility: hidden; }
+  body.sheet-open .install-notice { display: none; }
 
   .map { height: auto; inset: 0; border-bottom: none; }
   .map-vignette { background: linear-gradient(180deg, rgba(6, 8, 10, 0.55) 0%, rgba(6, 8, 10, 0) 14%, rgba(6, 8, 10, 0) 68%, rgba(6, 8, 10, 0.5) 100%); }
