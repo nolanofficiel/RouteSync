@@ -11,7 +11,7 @@
 #define MyAppName "RouteSync"
 #define MyAppPublisher "nolan"
 #define MyAppURL "https://github.com/nolanofficiel/gps_eurotruck"
-#define MyAppLauncher "launch.vbs"
+#define MyAppLauncher "RouteSync.exe"
 
 [Setup]
 AppId={{7C4E2B1A-5D3F-4F0E-9B6A-3E2D1C0B9A87}
@@ -46,7 +46,7 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 Name: "desktopicon"; Description: "Creer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"; Flags: checkedonce
 Name: "telemetry"; Description: "Installer le serveur de telemetrie sur le PC (copie dans Program Files, demande l'accord administrateur)"; GroupDescription: "Composants (fichiers inclus dans l'installateur) :"; Flags: checkedonce
 Name: "firewall"; Description: "Autoriser l'acces depuis le telephone (regle du Pare-feu Windows, demande l'accord administrateur)"; GroupDescription: "Composants (fichiers inclus dans l'installateur) :"; Flags: checkedonce
-Name: "startafterinstall"; Description: "Demarrer RouteSync, installer le plugin dans le jeu et ouvrir le navigateur"; GroupDescription: "Fin de l'installation :"; Flags: checkedonce
+Name: "startafterinstall"; Description: "Demarrer RouteSync, installer le plugin dans le jeu et ouvrir l'application"; GroupDescription: "Fin de l'installation :"; Flags: checkedonce
 
 [Files]
 Source: "..\.cache\release\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -54,12 +54,12 @@ Source: "..\.cache\release\runtime\node.exe"; DestDir: "{app}\runtime"; Flags: i
 Source: "launch.vbs"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; Comment: "Lancer RouteSync (serveur + navigateur)"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; Comment: "Lancer RouteSync (application : carte GPS, serveur, telemetrie)"
 Name: "{group}\Desinstaller {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\tools\restart-server.ps1"" -AppDir ""{app}"" -RunSetup -OpenBrowser"; Flags: runhidden waituntilterminated; Tasks: startafterinstall; StatusMsg: "Demarrage de RouteSync..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\tools\restart-server.ps1"" -AppDir ""{app}"" -RunSetup -OpenApp"; Flags: runhidden waituntilterminated; Tasks: startafterinstall; StatusMsg: "Demarrage de RouteSync..."
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\.cache"

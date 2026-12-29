@@ -10,6 +10,7 @@ en cours, **en temps réel depuis le jeu**.
 - **États réels** : `CONNECTÉ`, `JEU EN PAUSE`, `JEU DÉCONNECTÉ`, `DONNÉES INDISPONIBLES`, `Aucune livraison en cours`.
 - **Carte ETS2** (routes, autoroutes, villes, intersections) avec marqueur camion orienté et destination réelle de la livraison.
 - **PWA** : ajout à l'écran d'accueil, plein écran, écran maintenu allumé (selon navigateur/contexte HTTPS).
+- **Application Windows `RouteSync.exe`** : fenêtre dédiée avec la carte GPS intégrée, boutons pour démarrer/arrêter le serveur et la télémétrie, installation/réparation de la télémétrie, icône près de l'horloge. Fermer la fenêtre la garde active en arrière-plan (serveur + télémétrie) ; « Quitter complètement » arrête tout.
 - **Page Paramètres** : diagnostic connexion jeu/télémétrie, adresses IP/port, test de communication, préférences d'affichage, démarrage automatique, journal technique.
 
 > Étude des dépôts, limites du SDK et choix techniques : [docs/AUDIT.md](docs/AUDIT.md)
@@ -47,9 +48,10 @@ Le serveur de télémétrie officiel (maintenu, décembre 2026) est réutilisé 
 Téléchargez `RouteSync-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/gps_eurotruck/releases`) et lancez-le.
 
 - Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\ETS2 GPS` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), serveur de télémétrie TruckSim GPS complet (`tools\trucksim\server\`). Aucun téléchargement pendant l'installation.
-- Raccourci **RouteSync** dans le menu Démarrer (et sur le Bureau si coché) : lance le serveur compagnon si besoin puis ouvre `http://localhost:2000`.
+- Application de bureau **`RouteSync.exe`** : le raccourci **RouteSync** (menu Démarrer et Bureau) lance l'application. La fenêtre affiche la carte GPS et une barre de contrôle : état du serveur, de la télémétrie et du jeu ; boutons **Démarrer / Arrêter le serveur**, **Démarrer / Arrêter la télémétrie**, **Installer / réparer la télémétrie** ; onglets **Carte** et **Paramètres**. La croix ferme la fenêtre mais l'application reste près de l'horloge (serveur et télémétrie actifs) ; clic droit sur l'icône → **Quitter complètement** arrête le serveur et la télémétrie. Option **Lancer au démarrage avec Windows** dans ce menu.
+- L'adresse `http://localhost:2000` reste disponible pour un navigateur ou un téléphone.
 - Tâches facultatives (cochées par défaut) : « Installer le serveur de télémétrie sur le PC » (copie nos fichiers dans `C:\Program Files\TruckSim GPS Telemetry Server`, demande l'accord administrateur) et « Pare-feu Windows » (règle entrante TCP 2000 pour le téléphone).
-- « Démarrer RouteSync, installer le plugin dans le jeu et ouvrir le navigateur » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, serveur de télémétrie) puis ouvre `http://localhost:2000`.
+- « Démarrer RouteSync, installer le plugin dans le jeu et ouvrir l'application » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, serveur de télémétrie) puis ouvre l'application de bureau.
 - Les mises à jour suivantes s'installent seules (voir section 10).
 
 > **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier, configure le serveur de télémétrie et le lance (une fenêtre Windows peut demander l'autorisation). Les étapes ci-dessous restent utiles pour une installation manuelle.
@@ -189,6 +191,9 @@ viennent directement du jeu.
 | GET | `/tiles/{z}/{x}/{y}.png` | Tuiles de la carte ETS2 (cache `.cache/tiles`). |
 | POST | `/api/ping` | Test de communication (renvoie l'IP vue par le serveur). |
 | POST | `/api/setup` | Installation automatique : trouve ETS2, copie le plugin, configure et lance le serveur de télémétrie ; renvoie la liste des étapes. |
+| POST | `/api/telemetry/start` | Démarre le serveur de télémétrie (port 31377) s'il est installé ; sinon indique qu'il faut l'installer (`needInstall`). |
+| POST | `/api/telemetry/stop` | Arrête le serveur de télémétrie et empêche sa relance automatique jusqu'à un nouveau démarrage. |
+| POST | `/api/shutdown` | Arrête proprement le serveur compagnon (bouton « Arrêter le serveur » de l'application). |
 | GET/POST | `/api/autostart` | État / activation (`{"enabled":true}`) du démarrage automatique Windows. |
 | GET | `/api/update` | État de la mise à jour : version installée, dernière version publiée, statut, dernière erreur. |
 | POST | `/api/update/check` | Vérifie tout de suite la dernière version sur GitHub. |
@@ -216,15 +221,18 @@ public/                    Application web (PWA)
   manifest.webmanifest, sw.js, icons/      PWA
   vendor/leaflet/                          Leaflet 1.9.4 (local)
 data/ets2/                 Villes ETS2 + métadonnées de la carte (ETS2-map-toolkit)
+desktop/RouteSync.cs       Application Windows : fenêtre, barre de contrôle (serveur / télémétrie), icône près de l'horloge, carte GPS intégrée (WebView2)
+desktop/app.ico            Icône de l'application (générée par tools/make-app-icon.ps1)
+tools/make-app-icon.ps1    Génère desktop/app.ico à partir de public/icons/icon-512.png
 tools/trucksim/            Plugin (DLL), serveur de télémétrie complet (server/) + script d'installation
 tools/start-gps.vbs        Démarrage silencieux du serveur compagnon
-tools/update-apply.js      Applique une mise à jour (copie les fichiers + relance le serveur)
-tools/restart-server.ps1   Redémarre le serveur (utilisé par l'installateur)
-tools/stop-server.ps1      Arrête le serveur (utilisé par la désinstallation)
+tools/update-apply.js      Applique une mise à jour (copie les fichiers + relance le serveur et l'application si elle est ouverte)
+tools/restart-server.ps1   Redémarre le serveur puis ouvre l'application (utilisé par l'installateur)
+tools/stop-server.ps1      Arrête l'application et le serveur (utilisé par la désinstallation)
 tools/build-release.ps1    Construit dist/ : archive applicative + installateur Inno Setup
 tools/publish-release.js   Publie la version sur GitHub (git push + release + fichiers)
 installer/ets2-gps.iss     Script Inno Setup de l'installateur Windows
-installer/launch.vbs       Raccourci « RouteSync » : démarre le serveur puis ouvre le navigateur
+installer/launch.vbs       Ancien raccourci « RouteSync » : lance l'application de bureau (sinon serveur + navigateur)
 docs/AUDIT.md, docs/ARCHITECTURE.md        Audit technique et architecture
 .cache/tiles/              Cache des tuiles (généré)
 .cache/roads/              Réseau routier ETS2 téléchargé une fois (généré)
@@ -241,7 +249,7 @@ La version de l'application est celle de `package.json` (`"version": "1.0.0"`). 
 
 1. Au démarrage (4 s après l'écoute) puis toutes les 6 h, le serveur interroge `https://api.github.com/repos/nolanofficiel/gps_eurotruck/releases/latest`.
 2. Si le tag est plus récent que la version installée et que la release contient `ets2-gps-app.zip`, le statut passe à « Mise à jour disponible » (journal technique + carte **Paramètres → Mise à jour automatique**).
-3. Avec `ETS2_GPS_AUTO_UPDATE=1` (défaut), le serveur télécharge l'archive, contrôle son empreinte SHA-256 (`ets2-gps-app.zip.sha256`), l'extrait, puis `tools/update-apply.js` attend l'arrêt du serveur, copie les nouveaux fichiers et relance le serveur. La page se reconnecte seule.
+3. Avec `ETS2_GPS_AUTO_UPDATE=1` (défaut), le serveur télécharge l'archive, contrôle son empreinte SHA-256 (`ets2-gps-app.zip.sha256`), l'extrait, puis `tools/update-apply.js` attend l'arrêt du serveur, copie les nouveaux fichiers et relance le serveur. La page se reconnecte seule. Si l'application de bureau `RouteSync.exe` est ouverte, elle est fermée, mise à jour, puis relancée en arrière-plan.
 4. Sans installation automatique (ou si elle échoue), le bouton **Installer la version vX.Y.Z** dans Paramètres lance la même procédure.
 
 **Publier une nouvelle version** (exemple v1.0.1) :

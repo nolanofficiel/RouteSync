@@ -658,8 +658,10 @@ let state = buildState(null, sourceMeta);
 let lastBroadcastSig = '';
 let lastBroadcastAt = 0;
 let lastTelemSpawnAt = 0;
+let telemetryStoppedByUser = false; // arret demande depuis l'application : pas de relance automatique
 
 function maybeStartTelemetryServer() {
+  if (telemetryStoppedByUser) return;
   if (!TELEM_AUTOSTART || process.platform !== 'win32') return;
   const now = Date.now();
   if (now - lastTelemSpawnAt < 20000) return;
@@ -1013,6 +1015,7 @@ function buildDiag() {
       serverExe: TELEM_SERVER_EXE,
       serverExeFound: fs.existsSync(TELEM_SERVER_EXE),
       autostartEnabled: TELEM_AUTOSTART,
+      stoppedByUser: telemetryStoppedByUser,
     },
     status: state.status,
     game: {
@@ -1688,6 +1691,40 @@ async function handleRequest(req, res) {
     } finally {
       setupBusy = false;
     }
+    return;
+  }
+
+  if (pathname === '/api/telemetry/start') {
+    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    telemetryStoppedByUser = false;
+    const exeFound = fs.existsSync(TELEM_SERVER_EXE);
+    let ok = await telemetryReachable();
+    if (!ok && exeFound) {
+      lastTelemSpawnAt = 0;
+      maybeStartTelemetryServer();
+      ok = await waitTelemetry(15000);
+    }
+    log('info', `Telemetrie : demarrage demande (${ok ? 'active' : 'echec'})`);
+    sendJson(req, res, 200, { ok, reachable: ok, serverExeFound: exeFound, needInstall: !ok && !exeFound });
+    return;
+  }
+
+  if (pathname === '/api/telemetry/stop') {
+    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    telemetryStoppedByUser = true;
+    try { execFileSync('taskkill', ['/F', '/IM', 'TruckSimGPS_Server.exe'], { windowsHide: true, timeout: 6000, stdio: 'ignore' }); } catch (_) { /* deja arrete */ }
+    for (let i = 0; i < 12 && await telemetryReachable(); i++) await new Promise((r) => setTimeout(r, 250));
+    const still = await telemetryReachable();
+    log('info', `Telemetrie : arret demande (${still ? 'toujours joignable' : 'arretee'})`);
+    sendJson(req, res, 200, { ok: !still, reachable: still });
+    return;
+  }
+
+  if (pathname === '/api/shutdown') {
+    if (req.method !== 'POST') { sendJson(req, res, 405, { error: 'method_not_allowed' }); return; }
+    log('info', "Arret du serveur demande par l'application");
+    sendJson(req, res, 200, { ok: true });
+    setTimeout(() => process.exit(0), 200);
     return;
   }
 

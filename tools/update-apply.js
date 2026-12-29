@@ -11,7 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const args = process.argv.slice(2);
 function arg(name) {
@@ -59,6 +59,19 @@ async function main() {
   }
   await wait(300);
 
+  // 1b) Application de bureau (RouteSync.exe) : si elle tourne, elle verrouille son
+  //     executable. On la ferme, on copie, puis on la relance en arriere-plan.
+  let desktopWasRunning = false;
+  try {
+    const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq RouteSync.exe', '/NH'], { encoding: 'utf8', windowsHide: true });
+    desktopWasRunning = /routesync\.exe/i.test(out);
+  } catch (_) { desktopWasRunning = false; }
+  if (desktopWasRunning) {
+    log('RouteSync.exe en cours : fermeture avant la copie');
+    try { execFileSync('taskkill', ['/F', '/IM', 'RouteSync.exe'], { windowsHide: true, timeout: 6000, stdio: 'ignore' }); } catch (_) { /* deja fermee */ }
+    await wait(1200);
+  }
+
   // 2) Copier les nouveaux fichiers par-dessus les anciens.
   const entries = fs.readdirSync(staging);
   for (const name of entries) {
@@ -79,6 +92,30 @@ async function main() {
   });
   child.unref();
   log(`Serveur relance (PID ${child.pid})`);
+
+  // 3b) Relancer l'application de bureau si elle etait ouverte (en arriere-plan).
+  if (desktopWasRunning) {
+    const port = process.env.PORT || 2000;
+    const t0 = Date.now();
+    let up = false;
+    while (Date.now() - t0 < 20000) {
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(800) });
+        if (res.ok) { up = true; break; }
+      } catch (_) { /* pas encore pret */ }
+      await wait(300);
+    }
+    const exe = path.join(appDir, 'RouteSync.exe');
+    if (fs.existsSync(exe)) {
+      try {
+        const deskArgs = ['--tray'];
+        if (process.env.PORT) deskArgs.push('--port', String(process.env.PORT));
+        const app = spawn(exe, deskArgs, { cwd: appDir, detached: true, stdio: 'ignore', env: { ...process.env } });
+        app.unref();
+        log(`RouteSync.exe relance (PID ${app.pid}, serveur ${up ? 'pret' : 'en attente'})`);
+      } catch (err) { log(`Relance de RouteSync.exe impossible : ${err.message}`); }
+    }
+  }
 
   // 4) Nettoyer le dossier temporaire de telechargement.
   if (cleanup) {

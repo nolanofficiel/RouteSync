@@ -1,12 +1,19 @@
-' RouteSync - lance le serveur compagnon (si besoin) puis ouvre l'interface dans le navigateur.
-' Raccourci "RouteSync" du menu Demarrer / Bureau.
+' RouteSync - lance l'application de bureau (interface GPS + serveur + telemetrie).
+' Si l'application de bureau est absente : lance le serveur puis ouvre l'interface dans le navigateur.
+' Ancien raccourci "RouteSync" / "ETS2 GPS" : reste compatible.
 Option Explicit
-Dim fso, sh, appDir, nodeExe, running, http, port
+Dim fso, sh, appDir, nodeExe, running, http, port, appExe
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 appDir = fso.GetParentFolderName(WScript.ScriptFullName)
 sh.CurrentDirectory = appDir
 port = 2000
+
+appExe = appDir & "\RouteSync.exe"
+If fso.FileExists(appExe) Then
+  sh.Run """" & appExe & """", 1, False
+  WScript.Quit 0
+End If
 
 nodeExe = appDir & "\runtime\node.exe"
 If Not fso.FileExists(nodeExe) Then nodeExe = "node.exe"

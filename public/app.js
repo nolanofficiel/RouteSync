@@ -422,7 +422,7 @@
     offline: {
       title: 'DONNÉES INDISPONIBLES',
       text: 'Le serveur de télémétrie TruckSim GPS (port 31377) ne répond pas.',
-      hint: "Le serveur compagnon tente de le relancer automatiquement. Vérifiez « TruckSim GPS Telemetry Server » dans la barre système, ou ouvrez les paramètres.",
+      hint: "Démarrez la télémétrie dans l'application RouteSync (bouton « Démarrer la télémétrie »), vérifiez « TruckSim GPS Telemetry Server » dans la barre système, ou ouvrez les paramètres.",
     },
     stale: {
       title: 'DONNÉES INDISPONIBLES',

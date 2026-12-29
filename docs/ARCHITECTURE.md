@@ -1,5 +1,7 @@
 # Architecture — RouteSync (ex-ETS2 GPS)
 
+> **Application de bureau** : `RouteSync.exe` (WinForms .NET Framework 4.x + WebView2, source `desktop/RouteSync.cs`, compilée par `tools/build-release.ps1`) affiche l'interface GPS du serveur local dans une fenêtre native, avec une barre de contrôle (état et démarrage/arrêt du serveur compagnon et de la télémétrie, installation automatique) et une icône près de l'horloge (la fenêtre fermée, serveur et télémétrie restent actifs ; « Quitter complètement » arrête tout ; démarrage avec Windows via un raccourci `RouteSync.lnk --tray` dans le dossier Démarrage). API utilisées : `/api/ping`, `/api/diag`, `/api/setup`, `/api/telemetry/start`, `/api/telemetry/stop`, `/api/shutdown`. La mise à jour automatique ferme `RouteSync.exe` s'il tourne, copie les fichiers, relance le serveur puis l'application (`--tray`).
+
 ## 1. Vue d'ensemble
 
 ```

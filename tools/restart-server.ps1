@@ -1,9 +1,10 @@
 param(
   [string]$AppDir = '',
   [switch]$OpenBrowser,
+  [switch]$OpenApp,
   [switch]$RunSetup
 )
-# ETS2 GPS - redemarre le serveur compagnon (utilise par l'installateur apres une installation ou une mise a jour).
+# RouteSync - redemarre le serveur compagnon (utilise par l'installateur apres une installation ou une mise a jour).
 $ErrorActionPreference = 'SilentlyContinue'
 if (-not $AppDir) { $AppDir = Split-Path -Parent $PSScriptRoot }
 $port = 2000
@@ -40,5 +41,12 @@ if ($ok -and $RunSetup) {
   } catch { }
 }
 
-if ($OpenBrowser) { Start-Process "http://localhost:$port" }
+if ($OpenApp) {
+  # Ouvre l'application de bureau (interface GPS integree + gestion serveur / telemetrie).
+  $appExe = Join-Path $AppDir 'RouteSync.exe'
+  if (Test-Path $appExe) { Start-Process -FilePath $appExe -WorkingDirectory $AppDir }
+  else { Start-Process "http://localhost:$port" }
+} elseif ($OpenBrowser) {
+  Start-Process "http://localhost:$port"
+}
 if ($ok) { exit 0 } else { exit 1 }

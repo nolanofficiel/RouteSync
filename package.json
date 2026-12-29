@@ -1,8 +1,8 @@
 {
   "name": "routesync",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
-  "description": "RouteSync — GPS compagnon web pour Euro Truck Simulator 2 : donnees 100 % reelles (plugin + serveur de telemetrie + PWA)",
+  "description": "RouteSync — GPS compagnon pour Euro Truck Simulator 2 : application Windows (carte GPS integree, serveur et telemetrie) + telephone (PWA), donnees 100 % reelles",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

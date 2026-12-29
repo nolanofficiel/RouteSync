@@ -33,6 +33,55 @@ foreach ($item in @('server.js', 'roads.js', 'package.json', 'README.md', 'publi
   Copy-AppItem $item
 }
 
+# Application de bureau RouteSync.exe (WinForms + WebView2, compilee avec csc.exe).
+# WebView2 (Microsoft.Web.WebView2.Core.dll, .WinForms.dll, WebView2Loader.dll) : telecharge une fois, mis en cache.
+$wvDir = Join-Path $root '.cache\webview2\files'
+$wvCore = Join-Path $wvDir 'Microsoft.Web.WebView2.Core.dll'
+if (-not (Test-Path $wvCore)) {
+  Write-Host 'Telechargement de WebView2 (Microsoft.Web.WebView2)...'
+  $wvTmp = Join-Path $root '.cache\webview2\pkg'
+  if (Test-Path $wvTmp) { Remove-Item $wvTmp -Recurse -Force }
+  New-Item -ItemType Directory -Force -Path $wvTmp, $wvDir | Out-Null
+  $wvIndex = Invoke-RestMethod -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/index.json' -TimeoutSec 30
+  $wvVer = ($wvIndex.versions | Where-Object { $_ -notmatch '-' } | Select-Object -Last 1)
+  $wvUrl = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$wvVer/microsoft.web.webview2.$wvVer.nupkg"
+  $wvPkg = Join-Path $wvTmp 'pkg.zip'
+  Invoke-WebRequest -Uri $wvUrl -OutFile $wvPkg -UseBasicParsing -TimeoutSec 300
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $wvZip = [System.IO.Compression.ZipFile]::OpenRead($wvPkg)
+  try {
+    $wvFiles = @(@('lib/net462/Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.Core.dll'), @('lib/net462/Microsoft.Web.WebView2.WinForms.dll', 'Microsoft.Web.WebView2.WinForms.dll'), @('runtimes/win-x64/native/WebView2Loader.dll', 'WebView2Loader.dll'))
+    foreach ($pair in $wvFiles) {
+      $entry = $wvZip.GetEntry($pair[0])
+      if (-not $entry) { throw "Fichier WebView2 introuvable dans le paquet : $($pair[0])" }
+      $outPath = Join-Path $wvDir $pair[1]
+      if (Test-Path $outPath) { Remove-Item $outPath -Force }
+      [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $outPath, $true)
+    }
+  } finally { $wvZip.Dispose() }
+  Write-Host "WebView2 $wvVer pret."
+}
+foreach ($dll in @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll')) {
+  Copy-Item (Join-Path $wvDir $dll) (Join-Path $appDir $dll) -Force
+}
+$iconIco = Join-Path $root 'desktop\app.ico'
+if (-not (Test-Path $iconIco)) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\make-app-icon.ps1') | Out-Host }
+$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+if (-not (Test-Path $csc)) { throw 'Compilateur csc.exe (.NET Framework 4.x) introuvable' }
+$desktopExe = Join-Path $appDir 'RouteSync.exe'
+$cscArgs = @(
+  '/nologo', '/target:winexe', '/platform:x64', '/optimize+',
+  ('/r:' + (Join-Path $appDir 'Microsoft.Web.WebView2.Core.dll')),
+  ('/r:' + (Join-Path $appDir 'Microsoft.Web.WebView2.WinForms.dll')),
+  ('/win32icon:' + $iconIco),
+  ('/out:' + $desktopExe),
+  (Join-Path $root 'desktop\RouteSync.cs')
+)
+& $csc @cscArgs | Out-Host
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $desktopExe)) { throw "Echec de la compilation de l'application de bureau (code $LASTEXITCODE)" }
+Write-Host ("Application de bureau : {0} ({1:N0} octets)" -f (Split-Path -Leaf $desktopExe), (Get-Item $desktopExe).Length)
+
 # Archive ZIP de l'application (chemins avec « / », format standard).
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
