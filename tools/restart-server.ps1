@@ -1,6 +1,7 @@
 param(
   [string]$AppDir = '',
-  [switch]$OpenBrowser
+  [switch]$OpenBrowser,
+  [switch]$RunSetup
 )
 # ETS2 GPS - redemarre le serveur compagnon (utilise par l'installateur apres une installation ou une mise a jour).
 $ErrorActionPreference = 'SilentlyContinue'
@@ -31,5 +32,13 @@ for ($i = 0; $i -lt 48; $i++) {
     if ($r.StatusCode -eq 200) { $ok = $true; break }
   } catch { }
 }
+
+# 4) Installation automatique complete (jeu, plugin, serveur de telemetrie) si demande par l'installateur.
+if ($ok -and $RunSetup) {
+  try {
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$port/api/setup" -ContentType 'application/json' -Body '{}' -TimeoutSec 240 | Out-Null
+  } catch { }
+}
+
 if ($OpenBrowser) { Start-Process "http://localhost:$port" }
 if ($ok) { exit 0 } else { exit 1 }

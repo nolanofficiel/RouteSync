@@ -44,9 +44,10 @@ Le serveur de télémétrie officiel (maintenu, décembre 2026) est réutilisé 
 
 Téléchargez `ETS2-GPS-Setup-<version>.exe` dans la page **Releases** du dépôt GitHub (`https://github.com/nolanofficiel/gps_eurotruck/releases`) et lancez-le.
 
-- Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\ETS2 GPS` (pas besoin de droits administrateur), Node.js inclus (`runtime\node.exe`).
+- Installation **par utilisateur** dans `%LOCALAPPDATA%\Programs\ETS2 GPS` (pas besoin de droits administrateur), **tout est inclus** : Node.js (`runtime\node.exe`), plugin du jeu (DLL), serveur de télémétrie TruckSim GPS complet (`tools\trucksim\server\`). Aucun téléchargement pendant l'installation.
 - Raccourci **ETS2 GPS** dans le menu Démarrer (et sur le Bureau si coché) : lance le serveur compagnon si besoin puis ouvre `http://localhost:2000`.
-- Tâche facultative « Pare-feu Windows » : ajoute la règle entrante TCP 2000 pour le téléphone (une fenêtre Windows demande l'accord administrateur).
+- Tâches facultatives (cochées par défaut) : « Installer le serveur de télémétrie sur le PC » (copie nos fichiers dans `C:\Program Files\TruckSim GPS Telemetry Server`, demande l'accord administrateur) et « Pare-feu Windows » (règle entrante TCP 2000 pour le téléphone).
+- « Démarrer ETS2 GPS, installer le plugin dans le jeu et ouvrir le navigateur » : démarre le serveur compagnon, lance l'installation automatique (jeu, plugin, serveur de télémétrie) puis ouvre `http://localhost:2000`.
 - Les mises à jour suivantes s'installent seules (voir section 10).
 
 > **Bouton « Installation automatique »** : sur l'écran « JEU DÉCONNECTÉ » ou dans **Paramètres → Installation automatique**, un seul clic trouve ETS2, copie le plugin dans le bon dossier, configure le serveur de télémétrie et le lance (une fenêtre Windows peut demander l'autorisation). Les étapes ci-dessous restent utiles pour une installation manuelle.
@@ -64,7 +65,7 @@ Copier les deux DLL fournies (déjà validées par MD5 par le serveur de télém
 
 ### 3.2 Serveur de télémétrie (une seule fois, en administrateur)
 
-Clic droit sur `tools/trucksim/install-server.ps1` → **Exécuter avec PowerShell**, ou dans un terminal administrateur :
+Les fichiers du serveur **TruckSim GPS Telemetry Server 1.2.0** sont fournis avec l'application dans `tools/trucksim/server/` (copie non modifiée de la release officielle). Le script les installe localement, sans rien télécharger. Clic droit sur `tools/trucksim/install-server.ps1` → **Exécuter avec PowerShell**, ou dans un terminal administrateur :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\trucksim\install-server.ps1
@@ -72,8 +73,8 @@ powershell -ExecutionPolicy Bypass -File tools\trucksim\install-server.ps1
 
 Le script :
 
-1. télécharge l'installeur officiel **TruckSim GPS Telemetry Server 1.2.0** (release GitHub) et l'installe silencieusement dans `C:\Program Files\TruckSim GPS Telemetry Server` (démarrage avec Windows inclus) ;
-2. ajoute la règle pare-feu (port 31377, réseau local seulement) et la réservation d'URL `http://+:31377/` (nom de groupe localisé géré) ;
+1. copie les fichiers fournis dans `C:\Program Files\TruckSim GPS Telemetry Server` et ajoute le démarrage avec Windows (`HKCU\…\Run\TruckSimGPS`) ;
+2. ajoute les règles pare-feu (ports 31377 et 2000, réseau local seulement) et la réservation d'URL `http://+:31377/` (nom de groupe localisé géré) ;
 3. autorise l'écriture du journal et démarre le serveur (icône dans la barre système).
 
 Vérification : `http://127.0.0.1:31377/api/ets2/telemetry` doit répondre un JSON.
@@ -191,7 +192,7 @@ public/                    Application web (PWA)
   manifest.webmanifest, sw.js, icons/      PWA
   vendor/leaflet/                          Leaflet 1.9.4 (local)
 data/ets2/                 Villes ETS2 + métadonnées de la carte (ETS2-map-toolkit)
-tools/trucksim/            Plugin (DLL) + script d'installation du serveur de télémétrie
+tools/trucksim/            Plugin (DLL), serveur de télémétrie complet (server/) + script d'installation
 tools/start-gps.vbs        Démarrage silencieux du serveur compagnon
 tools/update-apply.js      Applique une mise à jour (copie les fichiers + relance le serveur)
 tools/restart-server.ps1   Redémarre le serveur (utilisé par l'installateur)
