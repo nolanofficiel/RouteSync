@@ -18,9 +18,8 @@ body.settings-page {
   align-items: center;
   gap: 10px;
   padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) 10px calc(14px + var(--safe-left));
-  background: rgba(11, 14, 17, 0.92);
+  background: rgba(11, 14, 17, 0.97);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(10px);
 }
 .set-top h1 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: 0.12em; color: var(--txt); }
 .set-top .status-chip { margin-left: auto; }

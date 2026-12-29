@@ -148,6 +148,7 @@
       noWrap: true,
       keepBuffer: 4,
       updateWhenIdle: false,
+      fadeAnimation: false,
     }).addTo(map);
 
     cityLabelLayer = L.layerGroup().addTo(map);
@@ -161,7 +162,9 @@
     map.setView([-250, 256], 5);
 
     map.on('dragstart', () => { if (follow) setFollow(false); });
-    map.on('zoomend moveend', () => updateCityLabels());
+    map.on('zoomend', () => scheduleCityLabels(60));
+    map.on('moveend', () => scheduleCityLabels(350));
+    $('map').classList.toggle('smooth-follow', follow);
     mapReady = true;
   }
 
@@ -171,6 +174,7 @@
       prefs.follow = follow;
       savePrefs();
     }
+    $('map').classList.toggle('smooth-follow', follow);
     $('recenter').classList.toggle('is-on', follow);
     if (follow && state && state.live && state.position && map) {
       map.panTo(toLatLng(state.position.x, state.position.z), { animate: false });
@@ -181,11 +185,20 @@
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) { /* stockage indisponible */ }
   }
 
+  let cityLabelTimer = null;
+  // Regroupe les mises a jour des etiquettes de villes (apres un deplacement de carte).
+  function scheduleCityLabels(delay) {
+    clearTimeout(cityLabelTimer);
+    cityLabelTimer = setTimeout(() => { cityLabelTimer = null; updateCityLabels(); }, delay);
+  }
+
   function updateCityLabels(force) {
     if (!mapReady || !cityLabelLayer) return;
     const z = map.getZoom();
-    const c = map.getCenter();
-    const key = `${z}|${Math.round(c.lat * 10)}|${Math.round(c.lng * 10)}`;
+    // Cle par zones (1/5 d'ecran) : on ne reconstruit les etiquettes que quand la vue a assez bouge.
+    const b = map.getBounds();
+    const q = Math.max(0.3, (b.getEast() - b.getWest()) / 5);
+    const key = `${z}|${Math.floor(b.getWest() / q)}|${Math.floor(b.getEast() / q)}|${Math.floor(b.getSouth() / q)}|${Math.floor(b.getNorth() / q)}`;
     if (!force && key === cityLabelKey) return;
     cityLabelKey = key;
     cityLabelLayer.clearLayers();
@@ -650,9 +663,19 @@
   let lastMsgAt = 0;
   let tokenAsked = false;
 
+  let lastRenderSig = '';
   function applyState(next) {
     if (!next || typeof next !== 'object') return;
     state = next;
+    // Ne redessine l'interface que si une donnee affichee a change (pas de travail inutile pendant qu'on deplace la carte).
+    const sig = JSON.stringify([
+      next.status, next.live,
+      next.game && next.game.timeLabel,
+      next.position, next.navigation, next.job, next.truck, next.trailer, next.trailerAttached, next.event,
+      next.routeVersion, next.trailVersion, next.trailCount, next.trailSegments, next.trailLast,
+    ]);
+    if (sig === lastRenderSig) return;
+    lastRenderSig = sig;
     render();
   }
 

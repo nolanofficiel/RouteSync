@@ -122,6 +122,7 @@ Conventions : tous les nombres sont des unités SI usuelles (km/h, m, s, kg, L) 
 - **PWA** : `manifest.webmanifest` + `sw.js` (coque en cache, réseau seul pour `/api/*`, `/ws`, `/tiles/*`). Service worker, invite d'installation et Wake Lock ne s'activent qu'en contexte sécurisé (HTTPS/localhost).
 - **Page Paramètres** : interroge `/api/diag` toutes les 2 s, gère jeton, test `/api/ping`, préférences, `/api/autostart`, effacement du tracé jaune (`/api/trail/clear`), état du réseau routier, journal.
 - **Traces sur la carte** : polylignes Leaflet dans `overlayPane` (sous les marqueurs) — jaune `#ffd23f` (déjà parcouru, segments multiples) et bleu `#3da5ff` (itinéraire). Le bleu n'est visible que si `state.live` et livraison active ; le jaune est un historique réel conservé.
+- **Fluidité de la carte** : aucun filtre CSS sur le calque des tuiles ni flou d'arrière-plan (`backdrop-filter`) sur les panneaux (trop coûteux pour le GPU d'un téléphone pendant un déplacement) ; fondu des tuiles désactivé ; suivi du camion lissé par une transition CSS de 0,3 s sur `.leaflet-map-pane` (classe `smooth-follow`, retirée pendant le glissement manuel et le zoom animé) ; étiquettes de villes reconstruites seulement après un déplacement d'au moins ~1/5 d'écran (débounce 350 ms) ; `applyState` ne redessine l'interface que si une donnée affichée change (signature de rendu).
 
 ## 7. Organisation du code
 
