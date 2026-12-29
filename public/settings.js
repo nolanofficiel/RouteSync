@@ -165,6 +165,20 @@
     renderCopyList(box, urls);
   }
 
+  let httpsRendered = '';
+  function renderHttpsUrl(h) {
+    const url = h.urlWithToken || h.url || '';
+    const key = `${h.active ? '1' : '0'}|${url}`;
+    if (key === httpsRendered) return;
+    httpsRendered = key;
+    const box = $('https-urls');
+    if (!url) {
+      box.innerHTML = '<span class="muted">Aucune adresse Internet active pour le moment.</span>';
+      return;
+    }
+    renderCopyList(box, [url]);
+  }
+
   let lastDiag = null;
   let autostartBusy = false;
   let accessInfo = null;
