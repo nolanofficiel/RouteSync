@@ -127,7 +127,7 @@
   let mapBackground = null;
   let mapDlcRegions = [];
   let mapOwnedDlcs = null;
-  let dlcMaskLayer = null;
+  let dlcCoverOverlay = null;
   let follow = prefs.follow;
   let view3d = false;
   let bearing = 0; // rotation appliquee a la carte en vue 3D (degres CSS)
@@ -157,23 +157,63 @@
     return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
 
-  // Masque sombre sur les DLC de carte non possedes (scannes dans le jeu).
-  function renderDlcMask() {
-    if (!mapReady || !dlcMaskLayer) return;
-    dlcMaskLayer.clearLayers();
+  // DLC de carte non possedes : on masque proprement leurs routes en recouvrant
+  // les tuiles par une copie du fond de carte, decoupee sur les regions non possedees.
+  // Meme image que le fond dessous : aucune decoupe ni carre sombre visible,
+  // seules les routes des zones non disponibles disparaissent.
+  function buildDlcCover() {
+    if (!mapReady || !mapBackground || !Array.isArray(mapBackground.bounds)) return;
     if (!mapOwnedDlcs || !mapDlcRegions.length) return;
-    for (const region of mapDlcRegions) {
-      if (!region || mapOwnedDlcs.has(region.Archive)) continue;
+    const unowned = mapDlcRegions.filter((region) => region && !mapOwnedDlcs.has(region.Archive));
+    if (!unowned.length) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    let svg = document.getElementById('dlc-cover-clip-svg');
+    if (!svg) {
+      svg = document.createElementNS(ns, 'svg');
+      svg.id = 'dlc-cover-clip-svg';
+      svg.setAttribute('width', '0');
+      svg.setAttribute('height', '0');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.position = 'absolute';
+      svg.style.pointerEvents = 'none';
+      document.body.appendChild(svg);
+    }
+    svg.textContent = '';
+    const clip = document.createElementNS(ns, 'clipPath');
+    clip.id = 'dlc-cover-clip';
+    clip.setAttribute('clipPathUnits', 'objectBoundingBox');
+    const bounds = mapBackground.bounds;
+    const west = Number(bounds[0][1]);
+    const east = Number(bounds[1][1]);
+    const south = Number(bounds[0][0]);
+    const north = Number(bounds[1][0]);
+    const spanX = east - west;
+    const spanY = north - south;
+    for (const region of unowned) {
       for (const ring of region.Polygons || []) {
         if (!Array.isArray(ring) || ring.length < 3) continue;
-        const latlngs = ring.map((p) => toLatLng(Number(p[0]), Number(p[1])));
-        L.polygon(latlngs, {
-          pane: 'dlc-mask', interactive: false, className: 'dlc-locked',
-          color: '#5d7891', weight: 1, opacity: 0.35,
-          fillColor: '#070c12', fillOpacity: 0.86,
-        }).addTo(dlcMaskLayer);
+        const points = ring.map((p) => {
+          const ll = toLatLng(Number(p[0]), Number(p[1]));
+          const u = Math.min(1, Math.max(0, (ll[1] - west) / spanX));
+          const v = Math.min(1, Math.max(0, (north - ll[0]) / spanY));
+          return `${u.toFixed(5)},${v.toFixed(5)}`;
+        }).join(' ');
+        const poly = document.createElementNS(ns, 'polygon');
+        poly.setAttribute('points', points);
+        clip.appendChild(poly);
       }
     }
+    svg.appendChild(clip);
+    dlcCoverOverlay = L.imageOverlay(mapBackground.image || '/media/map-background.jpg', L.latLngBounds(bounds), {
+      pane: 'dlc-cover', interactive: false, className: 'dlc-cover', alt: '',
+    }).addTo(map);
+    const applyClip = () => {
+      const img = dlcCoverOverlay && dlcCoverOverlay.getElement();
+      if (img) img.style.setProperty('clip-path', 'url(#dlc-cover-clip)', 'important');
+    };
+    dlcCoverOverlay.on('load', applyClip);
+    applyClip();
+    requestAnimationFrame(applyClip);
   }
 
   function buildMap() {
@@ -199,9 +239,9 @@
     map.createPane('map-bg');
     map.getPane('map-bg').style.zIndex = '150';
     map.getPane('map-bg').style.pointerEvents = 'none';
-    map.createPane('dlc-mask');
-    map.getPane('dlc-mask').style.zIndex = '450';
-    map.getPane('dlc-mask').style.pointerEvents = 'none';
+    map.createPane('dlc-cover');
+    map.getPane('dlc-cover').style.zIndex = '300';
+    map.getPane('dlc-cover').style.pointerEvents = 'none';
     if (mapBackground && Array.isArray(mapBackground.bounds)) {
       L.imageOverlay(mapBackground.image || '/media/map-background.jpg', L.latLngBounds(mapBackground.bounds), {
         pane: 'map-bg', interactive: false, className: 'map-bg', alt: '',
@@ -218,9 +258,8 @@
       updateWhenIdle: false,
       fadeAnimation: false,
     }).addTo(map);
-    dlcMaskLayer = L.layerGroup().addTo(map);
     mapReady = true;
-    renderDlcMask();
+    buildDlcCover();
 
     cityLabelLayer = L.layerGroup().addTo(map);
     // Exploration (bleu) puis itineraire (bleu clair vif) : sous les marqueurs.

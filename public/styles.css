@@ -205,6 +205,8 @@ body.view-3d .leaflet-tooltip-pane { display: none; }
   font-family: var(--font);
   outline: none;
 }
+/* Routes des DLC non possedes : copie du fond de carte decoupee sur ces regions (aucun carre sombre). */
+.dlc-cover { clip-path: url(#dlc-cover-clip); }
 /* Suivi fluide du camion : la carte glisse entre deux positions recues (au lieu de sauter). */
 #map.smooth-follow:not(.leaflet-zoom-anim) .leaflet-map-pane { transition: transform 0.3s linear; }
 .leaflet-control-attribution { display: none; }
