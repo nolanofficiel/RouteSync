@@ -554,7 +554,7 @@ function buildState(raw, meta) {
   return base;
 }
 
-/* ===================== Trace parcouru (jaune) et itineraire (bleu) ===================== */
+/* ===================== Trace parcouru (bleu) et itineraire (bleu clair) ===================== */
 
 const TRAIL_MIN_STEP = 15; // unites monde entre deux points enregistres
 const TRAIL_MAX_POINTS = 30000; // limite memoire / taille du fichier
@@ -610,7 +610,7 @@ function trimTrail() {
   }
 }
 
-// Ajoute la position courante au trace jaune (uniquement sur donnees reelles actives).
+// Ajoute la position courante au trace d'exploration bleu (uniquement sur donnees reelles actives).
 function recordTrail(pos) {
   loadTrail();
   const x = round(pos.x, 1);
@@ -847,7 +847,7 @@ async function pollTelemetry() {
   const next = buildState(raw, sourceMeta);
   state = next;
 
-  // Trace jaune (chemin parcouru) et trace bleu (itineraire) : donnees reelles uniquement.
+  // Trace bleu (chemin parcouru) et trace bleu clair (itineraire) : donnees reelles uniquement.
   trail.lastAdded = null;
   if (state.live && state.position) {
     recordTrail(state.position);

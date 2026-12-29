@@ -194,7 +194,7 @@
     $('d-telemurl').textContent = t.url || '—';
     setClassVal($('d-err'), t.lastError || 'Aucune', t.lastError ? 'ko' : '');
 
-    // Reseau routier ETS2 (calcul du trace jaune de l'itineraire) et trace d'exploration
+    // Reseau routier ETS2 (calcul du trace bleu de l'itineraire) et trace d'exploration
     const rd = diag.roads || {};
     if (rd.loaded) setClassVal($('d-roads'), `Prêt · ${(rd.edges || 0).toLocaleString('fr-FR')} routes`, 'ok');
     else if (rd.downloading) setClassVal($('d-roads'), `Téléchargement…${rd.progress != null ? ` ${rd.progress} %` : ''}`, 'warn');

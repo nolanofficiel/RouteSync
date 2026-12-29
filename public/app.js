@@ -223,12 +223,12 @@
     renderDlcMask();
 
     cityLabelLayer = L.layerGroup().addTo(map);
-    // Exploration (gris-bleu discret) puis itineraire (jaune, comme le GPS du jeu) : sous les marqueurs.
+    // Exploration (bleu) puis itineraire (bleu clair vif) : sous les marqueurs.
     trailLine = L.polyline([], {
-      color: '#8fa9c4', weight: 3.5, opacity: 0.62, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
+      color: '#3b82f6', weight: 4, opacity: 0.75, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
     }).addTo(map);
     routeLine = L.polyline([], {
-      color: '#ffc533', weight: 6, opacity: 0.96, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
+      color: '#38bdf8', weight: 6, opacity: 0.98, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
     }).addTo(map);
     map.setView([-250, 256], 5);
 
@@ -368,10 +368,10 @@
     }
   }
 
-  /* ===================== Trace d'exploration (parcouru) et trace jaune (itineraire) ===================== */
+  /* ===================== Trace d'exploration (parcouru) et trace d'itineraire ===================== */
 
   // Les deux traces viennent du serveur : positions reelles enregistrees (exploration,
-  // gris-bleu) et itineraire routier calcule sur le reseau ETS2 (jaune). Rien n'est invente ici.
+  // bleu) et itineraire routier calcule sur le reseau ETS2 (bleu clair vif). Rien n'est invente ici.
   function drawTrail() {
     if (!trailLine) return;
     trailLine.setLatLngs(trailData.segments.map((seg) => seg.map((p) => toLatLng(p[0], p[1]))));
@@ -469,7 +469,7 @@
       }
     }
 
-    // --- Jaune : itineraire calcule vers la destination (uniquement pendant une livraison active)
+    // --- Itineraire (bleu clair) : calcule vers la destination (uniquement pendant une livraison active)
     const jobActive = Boolean(s.live && s.job && s.job.active && s.job.destX != null && s.job.destZ != null);
     if (s.routeVersion != null && s.routeVersion !== routeViewVersion && Date.now() >= routeRetryAt) {
       if (!jobActive) {
