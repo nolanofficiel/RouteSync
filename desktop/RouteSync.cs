@@ -374,10 +374,12 @@ namespace RouteSyncApp
 
             // Ligne 1 : logo + marque + version + navigation (gauche), etats (droite).
             picLogo.SetBounds(12, 11, 32, 32);
-            lblBrand.SetBounds(52, 12, 102, 28);
-            lblVersion.SetBounds(160, 16, 74, 22);
-            btnCarte.SetBounds(244, 8, 82, 36);
-            btnParams.SetBounds(328, 8, 104, 36);
+            // Largeur du libelle "RouteSync" : 107 px mesures en Segoe UI 14 pt gras
+            // (TextRenderer) ; un cadre de 102 px coupait le "c" final.
+            lblBrand.SetBounds(52, 12, 120, 28);
+            lblVersion.SetBounds(176, 16, 74, 22);
+            btnCarte.SetBounds(260, 8, 82, 36);
+            btnParams.SetBounds(344, 8, 104, 36);
 
             int right = w - 16;
             int gw = TextRenderer.MeasureText(lblGame.Text, StatusFont).Width + 4;
