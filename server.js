@@ -646,6 +646,7 @@ const navState = {
   jobKey: '',
   destCity: null,
   points: null,
+  maneuvers: null,
   lengthUnits: null,
   originX: null,
   originZ: null,
@@ -659,6 +660,7 @@ function resetRoute() {
   navState.jobKey = '';
   navState.destCity = null;
   navState.points = null;
+  navState.maneuvers = null;
   navState.lengthUnits = null;
   navState.originX = null;
   navState.originZ = null;
@@ -692,6 +694,7 @@ function updateRoute() {
     navState.jobKey = jobKey;
     navState.destCity = job.destCity || null;
     navState.points = null;
+    navState.maneuvers = null;
     navState.lengthUnits = null;
     navState.originX = null;
     navState.originZ = null;
@@ -717,12 +720,16 @@ function updateRoute() {
   let changed = false;
   if (res && res.points.length >= 2) {
     const p0 = navState.points && navState.points[0];
+    const nextMan = Array.isArray(res.maneuvers) ? res.maneuvers : [];
     changed = !p0 || navState.points.length !== res.points.length || navState.lengthUnits !== res.lengthUnits
-      || Math.abs(p0[0] - res.points[0][0]) > 0.15 || Math.abs(p0[1] - res.points[0][1]) > 0.15;
+      || Math.abs(p0[0] - res.points[0][0]) > 0.15 || Math.abs(p0[1] - res.points[0][1]) > 0.15
+      || JSON.stringify(navState.maneuvers || []) !== JSON.stringify(nextMan);
     navState.points = res.points;
+    navState.maneuvers = nextMan;
     navState.lengthUnits = res.lengthUnits;
   } else if (navState.points) {
     navState.points = null;
+    navState.maneuvers = null;
     navState.lengthUnits = null;
     changed = true;
   }
@@ -1924,6 +1931,7 @@ async function handleRequest(req, res) {
       destCity: navState.destCity,
       lengthUnits: navState.lengthUnits,
       points: navState.points,
+      maneuvers: navState.maneuvers,
       roads: roads.getStatus(),
     });
     return;

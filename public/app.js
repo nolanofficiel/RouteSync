@@ -146,6 +146,7 @@
   const trailData = { version: 0, count: 0, segments: [] };
   let routeViewVersion = -1;
   let routePoints = [];
+  let routeManeuvers = [];
   let trailFetching = false;
   let trailRetryAt = 0;
   let routeFetching = false;
@@ -475,8 +476,12 @@
           routePoints = data.points
             .filter((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
             .map((p) => [Number(p[0]), Number(p[1])]);
+          routeManeuvers = Array.isArray(data.maneuvers)
+            ? data.maneuvers.filter((m) => m && Number.isFinite(Number(m.x)) && Number.isFinite(Number(m.z)) && typeof m.type === 'string')
+            : [];
         } else {
           routePoints = [];
+          routeManeuvers = [];
         }
         if (routeLine) {
           routeLine.setLatLngs(routePoints.length >= 2 ? routePoints.map((p) => toLatLng(p[0], p[1])) : []);
@@ -527,6 +532,7 @@
       if (!jobActive) {
         routeViewVersion = s.routeVersion;
         routePoints = [];
+        routeManeuvers = [];
         if (routeLine) routeLine.setLatLngs([]);
         updateLegend();
         updateGuidance();
@@ -536,6 +542,7 @@
     }
     if (!jobActive && routePoints.length) {
       routePoints = [];
+      routeManeuvers = [];
     }
     if (routeLine && !jobActive && routeLine.getLatLngs().length) {
       routeLine.setLatLngs([]);
@@ -546,30 +553,52 @@
 
   /* ===================== Guidage : prochaine direction / puis ===================== */
 
-  // Les manoeuvres sont deduites du trace reel de l'itineraire (reseau routier ETS2)
-  // et de la position reelle du camion. Les distances sont converties en metres avec
+  // Les manoeuvres viennent des aretes reelles du reseau routier ETS2 (champ manoeuvre du
+  // graphe : gauche, droite, rond-point avec numero de sortie, demi-tour) et de la
+  // position reelle du camion. Types autorises : tout droit, a gauche, a droite,
+  // demi-tour, sortie de rond-point. Les distances sont converties en metres avec
   // l'echelle deduite de la distance restante du jeu. Aucune donnee inventee.
   const GUIDANCE_ARROW_PATHS = {
     straight: 'M24 43V9M14 19L24 9L34 19',
     right: 'M15 43V23c0-4.4 3.6-8 8-8h13M29 8l7 7-7 7',
     left: 'M33 43V23c0-4.4-3.6-8-8-8H12M19 8l-7 7 7 7',
-    'slight-right': 'M19 43L29 9M20 18L29 9L36 20',
-    'slight-left': 'M29 43L19 9M28 18L19 9L12 20',
     uturn: 'M32 43V21a8 8 0 0 0-16 0v11M9 25l7 7 7-7',
+    roundabout: 'M24 43V33M24 33a10 10 0 1 1 10-10M34 23V12M29 17l5-5 5 5',
     arrival: 'M15 43V8M15 10h19l-5 6 5 6H15',
   };
   const GUIDANCE_LABELS = {
     straight: 'Tout droit',
     right: 'Tournez à droite', left: 'Tournez à gauche',
-    'slight-right': 'Légèrement à droite', 'slight-left': 'Légèrement à gauche',
     uturn: 'Faites demi-tour', arrival: 'Arrivée à destination',
   };
   const GUIDANCE_SHORT = {
     straight: 'tout droit',
     right: 'à droite', left: 'à gauche',
-    'slight-right': 'légèrement à droite', 'slight-left': 'légèrement à gauche',
     uturn: 'demi-tour', arrival: 'arrivée',
   };
+  const GUIDANCE_STEP_TYPES = new Set(['straight', 'left', 'right', 'uturn', 'roundabout']);
+
+  function guidanceOrdinal(n) {
+    const num = Math.round(Number(n));
+    if (!Number.isFinite(num) || num < 1) return '';
+    return num === 1 ? '1re' : `${num}e`;
+  }
+  function guidanceLabel(step) {
+    if (!step) return '';
+    if (step.type === 'roundabout') {
+      const ord = guidanceOrdinal(step.exit);
+      return ord ? `${ord} sortie du rond-point` : 'Au rond-point';
+    }
+    return GUIDANCE_LABELS[step.type] || '';
+  }
+  function guidanceShort(step) {
+    if (!step) return '';
+    if (step.type === 'roundabout') {
+      const ord = guidanceOrdinal(step.exit);
+      return ord ? `${ord} sortie` : 'le rond-point';
+    }
+    return GUIDANCE_SHORT[step.type] || '';
+  }
 
   function guidanceArrow(type) {
     const d = GUIDANCE_ARROW_PATHS[type] || GUIDANCE_ARROW_PATHS.straight;
@@ -642,27 +671,6 @@
       return navDist != null && navDist <= 1500 ? { next: { type: 'arrival', distM: navDist }, after: null } : null;
     }
 
-    const pointAt = (d) => {
-      const dist = Math.max(0, Math.min(total, d));
-      let lo = 0;
-      let hi = path.length - 1;
-      while (lo + 1 < hi) {
-        const mid = (lo + hi) >> 1;
-        if (cum[mid] <= dist) lo = mid; else hi = mid;
-      }
-      const span = cum[hi] - cum[lo];
-      const f = span > 1e-9 ? (dist - cum[lo]) / span : 0;
-      return [path[lo][0] + (path[hi][0] - path[lo][0]) * f, path[lo][1] + (path[hi][1] - path[lo][1]) * f];
-    };
-    const dirAt = (d1, d2) => {
-      const a = pointAt(d1);
-      const b = pointAt(d2);
-      const dx = b[0] - a[0];
-      const dz = b[1] - a[1];
-      const len = Math.hypot(dx, dz);
-      return len > 1e-6 ? [dx / len, dz / len] : null;
-    };
-
     // Echelle monde -> metres. En temps normal la distance restante du jeu et le trace
     // decrivent le meme trajet (environ 12,5 m par unite ETS2). Quand la valeur du jeu
     // est doublee (ratio ~25), on divise par deux. Repli : 12,5 m par unite.
@@ -673,66 +681,79 @@
       else if (ratio > 18 && ratio <= 40) scale = ratio / 2;
     }
 
-    // Detection des virages : angle entre la direction avant et la direction apres sur
-    // 20 unites de part et d'autre. On garde les maxima locaux d'au moins 35 degres :
-    // les courbes legeres d'autoroute et les petits raccords d'echangeur sont ignores.
-    const win = 20;
-    const endGap = Math.hypot(
-      routePts[routePts.length - 1][0] - routePts[routePts.length - 2][0],
-      routePts[routePts.length - 1][1] - routePts[routePts.length - 2][1]
-    );
-    const scanEnd = total - endGap - 6;
-    const angAt = (d) => {
-      const a = dirAt(Math.max(0, d - win), d);
-      const b = dirAt(d, Math.min(total, d + win));
-      if (!a || !b) return 0;
-      const cross = a[0] * b[1] - a[1] * b[0];
-      const dot = a[0] * b[0] + a[1] * b[1];
-      return (Math.atan2(cross, dot) * 180) / Math.PI;
-    };
-    const profile = [];
-    for (let d = 12; d < scanEnd; d += 2) profile.push({ d, ang: angAt(d) });
-    const maneuvers = [];
-    for (let i = 0; i < profile.length; i++) {
-      const angDeg = profile[i].ang;
-      if (Math.abs(angDeg) < 35) continue;
-      let isPeak = true;
-      for (let j = Math.max(0, i - 6); j <= Math.min(profile.length - 1, i + 6); j++) {
-        if (j === i) continue;
-        const other = Math.abs(profile[j].ang);
-        if (other > Math.abs(angDeg) + 0.01 || (other >= Math.abs(angDeg) - 0.01 && j < i)) {
-          isPeak = false;
-          break;
+    // Instructions aux intersections : chaque manoeuvre du graphe ETS2 (serveur) est
+    // replacee sur le trace, triee par distance, et donnee pour la PROCHAINE intersection.
+    // « Tout droit » correspond a une intersection traversee tout droit ; « Puis » donne
+    // le prochain virage proche (gauche, droite, demi-tour ou sortie de rond-point).
+    const projectOnPath = (x, z) => {
+      let bestD2 = Infinity;
+      let bestAlong = 0;
+      for (let i = 0; i < path.length - 1; i++) {
+        const ax = path[i][0];
+        const az = path[i][1];
+        const bx = path[i + 1][0];
+        const bz = path[i + 1][1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const len2 = dx * dx + dz * dz;
+        let t = len2 > 1e-9 ? ((x - ax) * dx + (z - az) * dz) / len2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        const qx = ax + t * dx;
+        const qz = az + t * dz;
+        const d2 = (x - qx) * (x - qx) + (z - qz) * (z - qz);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestAlong = cum[i] + Math.sqrt(len2) * t;
         }
       }
-      if (!isPeak) continue;
-      if (maneuvers.length && profile[i].d - maneuvers[maneuvers.length - 1].d < 35) continue;
-      let type;
-      if (Math.abs(angDeg) >= 150) type = 'uturn';
-      else if (Math.abs(angDeg) >= 50) type = angDeg > 0 ? 'right' : 'left';
-      else type = angDeg > 0 ? 'slight-right' : 'slight-left';
-      maneuvers.push({ d: profile[i].d, type });
+      return { d2: bestD2, along: bestAlong };
+    };
+    const events = [];
+    for (const m of routeManeuvers) {
+      const type = GUIDANCE_STEP_TYPES.has(m.type) ? m.type : 'straight';
+      const pr = projectOnPath(Number(m.x), Number(m.z));
+      if (pr.d2 > 225) continue; // manoeuvre trop loin du trace : ignoree
+      if (pr.along <= 0.3 || pr.along >= total - 0.3) continue;
+      events.push({
+        d: pr.along,
+        type,
+        exit: type === 'roundabout' ? Math.max(0, Math.round(Number(m.exit) || 0)) : 0,
+      });
+    }
+    events.sort((a, b) => a.d - b.d);
+    const steps = [];
+    for (const ev of events) {
+      const last = steps[steps.length - 1];
+      if (last && ev.d - last.d < 2) {
+        if (last.type === 'straight' && ev.type !== 'straight') steps[steps.length - 1] = ev;
+        continue;
+      }
+      steps.push(ev);
     }
 
     const distM = (units) => Math.max(0, units * scale);
     const remainingM = distM(total);
     let next = null;
     let after = null;
-    const first = maneuvers[0];
+    const first = steps[0];
     if (first) {
       const firstDist = distM(first.d);
       if (remainingM <= 300 && firstDist >= remainingM - 30) {
-        next = { type: 'arrival', distM: remainingM };
+        next = { type: 'arrival', exit: 0, distM: remainingM };
       } else {
-        next = { type: first.type, distM: firstDist };
-        const second = maneuvers[1];
-        // « Puis » seulement si le virage suivant est proche (sinon l'info serait trompeuse).
-        if (second && second.d - first.d <= 250) after = { type: second.type };
+        next = { type: first.type, exit: first.exit, distM: firstDist };
+        // « Puis » : prochain virage (hors tout droit) s'il est proche de la prochaine intersection.
+        for (let i = 1; i < steps.length; i++) {
+          const ev = steps[i];
+          if (ev.type === 'straight') continue;
+          if (ev.d - first.d <= 100) after = { type: ev.type, exit: ev.exit };
+          break;
+        }
       }
     } else if (remainingM <= 300) {
-      next = { type: 'arrival', distM: remainingM };
+      next = { type: 'arrival', exit: 0, distM: remainingM };
     } else {
-      next = { type: 'straight', distM: remainingM };
+      next = { type: 'straight', exit: 0, distM: remainingM };
     }
     return { next, after };
   }
@@ -761,8 +782,8 @@
     if (detailEl) {
       if (data) {
         const d = formatDistance(data.next.distM) || '—';
-        let txt = `${GUIDANCE_LABELS[data.next.type] || ''} dans ${d}`;
-        if (data.after) txt += `, puis ${GUIDANCE_SHORT[data.after.type] || ''}`;
+        let txt = `${guidanceLabel(data.next)} dans ${d}`;
+        if (data.after) txt += `, puis ${guidanceShort(data.after)}`;
         detailEl.textContent = txt;
       } else {
         detailEl.textContent = "Prochaine direction : en attente de l'itinéraire";
@@ -780,9 +801,10 @@
     g.hidden = false;
     document.body.classList.add('has-guidance');
     const distTxt = formatDistance(data.next.distM) || '—';
-    const instr = GUIDANCE_LABELS[data.next.type] || '';
+    const instr = guidanceLabel(data.next);
     const nextType = data.after ? data.after.type : '';
-    const sig = `${data.next.type}|${distTxt}|${nextType}`;
+    const nextExit = data.after ? data.after.exit : 0;
+    const sig = `${data.next.type}|${data.next.exit}|${distTxt}|${nextType}|${nextExit}`;
     if (sig === guidanceSig) return;
     guidanceSig = sig;
     $('gd-arrow').innerHTML = guidanceArrow(data.next.type);
@@ -792,7 +814,7 @@
     nextRow.hidden = !data.after;
     if (data.after) {
       $('gd-next-arrow').innerHTML = guidanceArrow(nextType);
-      $('gd-next-text').textContent = GUIDANCE_SHORT[nextType] || '';
+      $('gd-next-text').textContent = guidanceShort(data.after);
     }
     syncPhoneTopLayout();
   }

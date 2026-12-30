@@ -95,6 +95,9 @@ function loadFromDisk(dir) {
   const ew = new Float32Array(edgeCount);
   const eStart = new Int32Array(edgeCount);
   const eCount = new Int32Array(edgeCount);
+  const eMan = new Int8Array(edgeCount); // manoeuvre : 1 gauche, 2 droite, 3 rond-point, 5 sortie, 6/7 garder
+  const eExit = new Int8Array(edgeCount); // numero de sortie d'un rond-point
+  const outDeg = new Int32Array(nodeCount); // nombre de routes sortantes (carrefour si >= 3)
 
   for (let e = 0, i = 4; e < edgeCount; e++, i += stride) {
     const u = gf[i] | 0;
@@ -107,6 +110,9 @@ function loadFromDisk(dir) {
     if (si < 0 || pc < 1 || si + (pc - 1) * 2 + 1 >= geo.length) continue;
     eStart[e] = si;
     eCount[e] = pc;
+    eMan[e] = gf[i + 10] | 0;
+    eExit[e] = gf[i + 11] | 0;
+    outDeg[u] += 1;
     next[e] = head[u];
     head[u] = e;
     if (Number.isNaN(nodeLon[u])) { nodeLon[u] = geo[si]; nodeLat[u] = geo[si + 1]; }
@@ -129,7 +135,7 @@ function loadFromDisk(dir) {
   }
   if (validNodes < 100) return false;
 
-  net = { geo, head, next, eu, ev, ew, eStart, eCount, nodeLon, nodeLat, nodeX, nodeZ, nodeCount };
+  net = { geo, head, next, eu, ev, ew, eStart, eCount, eMan, eExit, outDeg, nodeLon, nodeLat, nodeX, nodeZ, nodeCount };
   status.loaded = true;
   status.error = null;
   status.progress = null;
@@ -372,6 +378,113 @@ function edgesToPoints(edges) {
   return pts;
 }
 
+// Point de depart reel de la geometrie d'une arete dans le sens de circulation u -> v.
+// (Le noeud du graphe peut etre decale de quelques unites dans un prefab : on prend le
+// point du trace, pour que l'instruction tombe exactement sur la polyligne affichee.)
+function edgeStartPoint(e) {
+  const { geo, eStart, eCount, nodeLon, nodeLat, eu } = net;
+  const si = eStart[e];
+  const pc = eCount[e];
+  if (pc < 1) return [0, 0];
+  const firstLon = geo[si];
+  const firstLat = geo[si + 1];
+  const lastLon = geo[si + (pc - 1) * 2];
+  const lastLat = geo[si + (pc - 1) * 2 + 1];
+  const from = eu[e];
+  const rev = Math.hypot(lastLon - nodeLon[from], lastLat - nodeLat[from]) < Math.hypot(firstLon - nodeLon[from], firstLat - nodeLat[from]);
+  const idx = rev ? pc - 1 : 0;
+  return lonLatToXZ(geo[si + idx * 2], geo[si + idx * 2 + 1]);
+}
+
+// Vecteurs de direction (repere X/Z du jeu) au debut et a la fin d'une arete, dans le
+// sens de circulation u -> v (la geometrie peut etre stockee dans l'autre sens).
+function edgeDirs(e) {
+  const { geo, eStart, eCount, nodeLon, nodeLat, eu } = net;
+  const si = eStart[e];
+  const pc = eCount[e];
+  if (pc < 2) return null;
+  const firstLon = geo[si];
+  const firstLat = geo[si + 1];
+  const lastLon = geo[si + (pc - 1) * 2];
+  const lastLat = geo[si + (pc - 1) * 2 + 1];
+  const from = eu[e];
+  const rev = Math.hypot(lastLon - nodeLon[from], lastLat - nodeLat[from]) < Math.hypot(firstLon - nodeLon[from], firstLat - nodeLat[from]);
+  const at = (k) => {
+    const idx = rev ? pc - 1 - k : k;
+    return lonLatToXZ(geo[si + idx * 2], geo[si + idx * 2 + 1]);
+  };
+  const p0 = at(0);
+  const p1 = at(pc - 1);
+  let a = p0;
+  let b = p1;
+  for (let k = 1; k < pc; k++) {
+    const p = at(k);
+    if (Math.hypot(p[0] - p0[0], p[1] - p0[1]) > 0.05) { a = p; break; }
+  }
+  for (let k = pc - 2; k >= 0; k--) {
+    const p = at(k);
+    if (Math.hypot(p[0] - p1[0], p[1] - p1[1]) > 0.05) { b = p; break; }
+  }
+  return { start: [a[0] - p0[0], a[1] - p0[1]], end: [p1[0] - b[0], p1[1] - b[1]] };
+}
+
+// Angle signe (degres, positif = a droite) entre l'arete precedente et l'arete courante au noeud.
+function turnInfo(edges, i) {
+  if (i <= 0) return null;
+  const a = edgeDirs(edges[i - 1]);
+  const b = edgeDirs(edges[i]);
+  if (!a || !b) return null;
+  const la = Math.hypot(a.end[0], a.end[1]);
+  const lb = Math.hypot(b.start[0], b.start[1]);
+  if (la < 1e-6 || lb < 1e-6) return null;
+  const ux = a.end[0] / la;
+  const uz = a.end[1] / la;
+  const vx = b.start[0] / lb;
+  const vz = b.start[1] / lb;
+  const cross = ux * vz - uz * vx;
+  const dot = ux * vx + uz * vz;
+  return { angle: (Math.atan2(cross, dot) * 180) / Math.PI };
+}
+
+// Instructions reelles aux intersections a partir des manoeuvres du graphe ETS2 :
+// 1 gauche, 2 droite, 3 rond-point (numero de sortie), 5 sortie d'autoroute (gauche/droite
+// selon la geometrie), 6 garder a gauche, 7 garder a droite ; un noeud a 3 routes ou plus
+// ou l'itineraire continue tout droit donne « tout droit ». Les aretes de rond-point
+// consecutives sont regroupees en une seule instruction avec le numero de sortie.
+function buildManeuvers(edges) {
+  const { eMan, eExit, eu, outDeg, nodeX, nodeZ } = net;
+  const out = [];
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    const u = eu[e];
+    const man = eMan[e] | 0;
+    if (man === 3) {
+      let exit = eExit[e] | 0;
+      if (exit === -3) exit = 1;
+      else if (exit < 0) exit = -exit;
+      const p = edgeStartPoint(e);
+      out.push({ x: round1(p[0]), z: round1(p[1]), type: 'roundabout', exit: exit > 0 ? exit : 0 });
+      while (i + 1 < edges.length && (eMan[edges[i + 1]] | 0) === 3) i += 1;
+      continue;
+    }
+    const info = turnInfo(edges, i);
+    let type = '';
+    if (man === 1) type = 'left';
+    else if (man === 2) type = 'right';
+    else if (man === 4) type = 'uturn';
+    else if (man === 5) type = info && info.angle < 0 ? 'left' : 'right';
+    else if (man === 6) type = 'left';
+    else if (man === 7) type = 'right';
+    if (info && Math.abs(info.angle) >= 150 && man !== 5 && man !== 6 && man !== 7) type = 'uturn';
+    if (!type && outDeg[u] >= 3) type = 'straight';
+    if (type) {
+      const p = edgeStartPoint(e);
+      out.push({ x: round1(p[0]), z: round1(p[1]), type });
+    }
+  }
+  return out;
+}
+
 // Simplification Douglas-Peucker (tolerance en unites monde ETS2).
 function simplify(points, tol) {
   if (points.length <= 2) return points;
@@ -459,6 +572,7 @@ function route(fromX, fromZ, toX, toZ) {
   const points = simple.map((p) => [round1(p[0]), round1(p[1])]);
   return {
     points,
+    maneuvers: buildManeuvers(sol.edges),
     lengthUnits: Math.round(sol.weight),
     startSnap: Math.round(best.s.dist),
     endSnap: Math.round(best.g.dist),
