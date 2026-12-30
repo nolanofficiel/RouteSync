@@ -1125,6 +1125,10 @@
   let wsTimer = null;
   let lastMsgAt = 0;
   let tokenAsked = false;
+  // Passe a true quand le serveur exige un jeton (401) : on arrete les boucles
+  // REST/WebSocket en attendant que l'utilisateur saisisse le jeton, sinon les
+  // requetes sans jeton s'accumulent et declenchent le blocage 429 du serveur.
+  let authNeeded = false;
 
   let lastRenderSig = '';
   function applyState(next) {
@@ -1148,7 +1152,7 @@
 
   async function apiGet(path) {
     const res = await fetch(path, { headers: apiHeaders(), cache: 'no-store' });
-    if (res.status === 401) { askToken(); return null; }
+    if (res.status === 401) { authNeeded = true; askToken(); return null; }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   }
@@ -1169,6 +1173,7 @@
   }
 
   function connectWs() {
+    if (authNeeded) return;
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
     let sock;
     try {
@@ -1194,11 +1199,13 @@
 
   function scheduleReconnect() {
     clearTimeout(wsTimer);
+    if (authNeeded) return;
     wsTimer = setTimeout(connectWs, 1200);
   }
 
   // Chien de garde : si le WebSocket n'a rien envoye depuis 2,5 s, on interroge REST.
   setInterval(() => {
+    if (authNeeded) return;
     if (Date.now() - lastMsgAt > 2500) {
       fetchState();
       if (!ws) connectWs();
@@ -2016,7 +2023,7 @@
 
   async function boot() {
     // Version du serveur affichee dans l'ecran de connexion (ex. RouteSync v1.4.0).
-    fetch('/api/ping', { cache: 'no-store' })
+    fetch('/api/ping', { cache: 'no-store', headers: apiHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
         if (info && info.serverVersion) {

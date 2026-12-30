@@ -1860,7 +1860,9 @@ async function handleRequest(req, res) {
       sendJson(req, res, 429, { error: 'too_many_attempts', message: 'Trop de tentatives. Reessayez dans quelques minutes.' });
       return;
     }
-    noteAuthFailure(ip);
+    // Le ping de version est appele a chaque ouverture de page : il ne compte pas
+    // comme une tentative de jeton (sinon un nouvel appareil bloque tout le monde).
+    if (pathname !== '/api/ping') noteAuthFailure(ip);
     sendJson(req, res, 401, { error: 'token_required', message: "Jeton d'acces requis" });
     return;
   }
