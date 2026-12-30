@@ -48,6 +48,12 @@
   } catch (_) { /* preferences par defaut */ }
   if (typeof prefs.view3d !== 'boolean') prefs.view3d = IS_PHONE;
   if (!['auto', 'north', 'south'].includes(prefs.rotate)) prefs.rotate = 'auto';
+  // Le suivi du camion est toujours en mode CAP (nez du vehicule vers le haut) :
+  // on corrige un ancien reglage NORD / SUD enregistre avec le suivi actif.
+  if (prefs.follow && prefs.rotate !== 'auto') {
+    prefs.rotate = 'auto';
+    savePrefs();
+  }
   document.body.classList.toggle('is-phone', IS_PHONE);
 
   let token = '';
@@ -284,6 +290,12 @@
       prefs.follow = follow;
       savePrefs();
     }
+    // Le bouton Recentrer (suivi) remet toujours la camera dans l'orientation du
+    // vehicule : mode CAP, nez du camion vers le haut de l'ecran.
+    if (follow && prefs.rotate !== 'auto') {
+      prefs.rotate = 'auto';
+      savePrefs();
+    }
     $('map').classList.toggle('smooth-follow', follow);
     document.body.classList.toggle('is-following', follow);
     $('recenter').classList.toggle('is-on', follow);
@@ -357,9 +369,10 @@
     } else {
       truckMarker.setLatLng(ll);
     }
-    // En suivi, la carte 3D tourne avec le cap du camion. Quand on deplace la carte
-    // (suivi desactive), l'orientation reste celle de la vue en cours.
-    if (view3d && follow && s.live && s.position.headingDeg != null) bearingTarget = -s.position.headingDeg;
+    // En suivi, la carte 3D tourne selon le mode choisi (CAP = cap du camion en haut
+    // par defaut, NORD ou SUD). Quand on deplace la carte (suivi desactive),
+    // l'orientation reste celle de la vue en cours.
+    if (view3d && follow) bearingTarget = targetBearingFor3d();
     if (truckIconEl) {
       let rot = s.position.headingDeg;
       if (rot != null && !view3d && prefs.rotate === 'south') rot -= 180;
@@ -1386,6 +1399,12 @@
     const idx = ROTATE_MODES.indexOf(prefs.rotate);
     prefs.rotate = ROTATE_MODES[(idx + 1) % ROTATE_MODES.length];
     savePrefs();
+    // Choisir NORD ou SUD avec la boussole quitte le suivi du camion (la camera
+    // garde cette orientation) ; Recentrer remet le suivi en CAP.
+    if (follow && prefs.rotate !== 'auto') {
+      setFollow(false);
+      return;
+    }
     applyViewMode();
     scheduleCityLabels(0);
   }
