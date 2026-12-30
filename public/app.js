@@ -136,9 +136,11 @@
   let dlcCoverOverlay = null;
   let follow = prefs.follow;
   let view3d = false;
-  let bearing = 0; // rotation appliquee a la carte en vue 3D (degres CSS)
-  let bearingTarget = 0; // cap vise : -cap du camion (cap en haut, facon GPS)
+  let bearing = 0; // rotation appliquee a la carte (degres CSS)
+  let bearingTarget = 0; // rotation visee
   let bearingRaf = null;
+  let manualBearing = null; // rotation libre au doigt (deux doigts), null sinon
+  let gestureActive = false;
   let firstFixDone = false;
   let mapReady = false;
   let routeLine = null;
@@ -231,7 +233,7 @@
       maxZoom: info.maxZoom,
       zoomControl: false,
       attributionControl: false,
-      zoomSnap: 1,
+      zoomSnap: 0,
       zoomDelta: 1,
       // Pincement au-dela du zoom max : on bloque au lieu de depasser puis revenir
       // (le rebond faisait disparaitre les tuiles et noircissait la carte).
@@ -239,7 +241,12 @@
       maxBounds: worldBounds.pad(0.08),
       maxBoundsViscosity: 0.9,
       keyboard: false,
-      tap: true,
+      // Tous les deplacements/pincements/rotations tactiles passent par bindCustomMapPan :
+      // les gestionnaires natifs de Leaflet ne savent pas inverser la rotation CSS.
+      dragging: false,
+      touchZoom: false,
+      doubleClickZoom: false,
+      tap: false,
     });
 
     // Fond de carte officiel (terre / mer / cotes) sous les tuiles de routes transparentes.
@@ -269,23 +276,24 @@
     buildDlcCover();
 
     cityLabelLayer = L.layerGroup().addTo(map);
-    // Exploration (bleu) puis itineraire (bleu clair vif) : sous les marqueurs.
+    // Chemin deja parcouru (orange) puis itineraire restant (bleu clair vif) : sous les marqueurs.
     trailLine = L.polyline([], {
-      color: '#3b82f6', weight: 4, opacity: 0.75, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
+      color: '#ff9a1f', weight: 5, opacity: 0.95, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'trail-line',
     }).addTo(map);
     routeLine = L.polyline([], {
-      color: '#38bdf8', weight: 6, opacity: 0.98, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
+      color: '#38bdf8', weight: 6, opacity: 1, lineJoin: 'round', lineCap: 'round', interactive: false, className: 'route-line',
     }).addTo(map);
     map.setView([-250, 256], 5);
 
-    map.on('dragstart', () => { if (follow) setFollow(false); });
-    map.on('zoomend', () => { applyViewMode(); scheduleCityLabels(60); });
+    // Pendant un pincement, on ne change pas de vue (3D/2D) au milieu du geste.
+    map.on('zoomend', () => { if (!gestureActive) applyViewMode(); scheduleCityLabels(60); });
     map.on('moveend', () => scheduleCityLabels(350));
     $('map').classList.toggle('smooth-follow', follow);
     bindCustomMapPan();
   }
 
   function setFollow(on) {
+    const wasFollowing = follow;
     follow = Boolean(on);
     if (prefs.follow !== follow) {
       prefs.follow = follow;
@@ -293,9 +301,15 @@
     }
     // Le bouton Recentrer (suivi) remet toujours la camera dans l'orientation du
     // vehicule : mode CAP, nez du camion vers le haut de l'ecran.
-    if (follow && prefs.rotate !== 'auto') {
-      prefs.rotate = 'auto';
-      savePrefs();
+    if (follow) {
+      if (prefs.rotate !== 'auto') {
+        prefs.rotate = 'auto';
+        savePrefs();
+      }
+      manualBearing = null;
+    } else if (wasFollowing && prefs.rotate === 'auto' && manualBearing == null) {
+      // Deplacement au doigt : on garde l'orientation affichee au moment du geste.
+      bearingTarget = bearing;
     }
     $('map').classList.toggle('smooth-follow', follow);
     document.body.classList.toggle('is-following', follow);
@@ -370,16 +384,11 @@
     } else {
       truckMarker.setLatLng(ll);
     }
-    // En suivi, la carte 3D tourne selon le mode choisi (CAP = cap du camion en haut
-    // par defaut, NORD ou SUD). Quand on deplace la carte (suivi desactive),
-    // l'orientation reste celle de la vue en cours.
-    if (view3d && follow) bearingTarget = targetBearingFor3d();
-    if (truckIconEl) {
-      let rot = s.position.headingDeg;
-      if (rot != null && !view3d && prefs.rotate === 'south') rot -= 180;
-      if (rot != null) truckIconEl.style.transform = `rotate(${rot}deg)`;
-      else if (view3d) truckIconEl.style.transform = `rotate(${-bearing}deg)`;
-    }
+    // En suivi, la carte tourne avec le cap du camion (nez du vehicule vers le haut
+    // de l'ecran). Quand on deplace la carte (suivi desactive), l'orientation reste
+    // celle de la vue en cours.
+    if (follow) refreshRotationTarget();
+    updateTruckIconRotation();
     if (!firstFixDone) {
       firstFixDone = true;
       map.setView(ll, Math.max(6, Math.min(7, info.maxZoom)));
@@ -424,7 +433,7 @@
   /* ===================== Trace d'exploration (parcouru) et trace d'itineraire ===================== */
 
   // Les deux traces viennent du serveur : positions reelles enregistrees (exploration,
-  // bleu) et itineraire routier calcule sur le reseau ETS2 (bleu clair vif). Rien n'est invente ici.
+  // orange) et itineraire routier calcule sur le reseau ETS2 (bleu clair vif). Rien n'est invente ici.
   function drawTrail() {
     if (!trailLine) return;
     trailLine.setLatLngs(trailData.segments.map((seg) => seg.map((p) => toLatLng(p[0], p[1]))));
@@ -1420,12 +1429,18 @@
   function cycleRotateMode() {
     const idx = ROTATE_MODES.indexOf(prefs.rotate);
     prefs.rotate = ROTATE_MODES[(idx + 1) % ROTATE_MODES.length];
+    manualBearing = null;
     savePrefs();
     // Choisir NORD ou SUD avec la boussole quitte le suivi du camion (la camera
     // garde cette orientation) ; Recentrer remet le suivi en CAP.
     if (follow && prefs.rotate !== 'auto') {
       setFollow(false);
       return;
+    }
+    if (!follow && prefs.rotate === 'auto') {
+      // Retour au mode CAP hors suivi : on aligne sur le cap courant sans relancer le suivi.
+      const h = currentHeadingDeg();
+      bearingTarget = h != null ? -h : 0;
     }
     applyViewMode();
     scheduleCityLabels(0);
@@ -1435,11 +1450,28 @@
     return state && state.live && state.position && Number.isFinite(state.position.headingDeg) ? state.position.headingDeg : null;
   }
 
-  function targetBearingFor3d() {
-    if (prefs.rotate === 'north') return 0;
-    if (prefs.rotate === 'south') return 180;
-    const h = currentHeadingDeg();
-    return h != null ? -h : 0;
+  function normalizeDeg(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  // En suivi sur telephone, la cible suit le cap du camion a chaque trame (nez du
+  // vehicule vers le haut). Sur bureau, la carte reste nord en haut (ou SUD si choisi).
+  // Hors suivi, une rotation libre (deux doigts) ou un mode NORD/SUD fixe la cible.
+  function refreshRotationTarget() {
+    if (follow) {
+      if (IS_PHONE) {
+        const h = currentHeadingDeg();
+        bearingTarget = h != null ? -h : 0;
+      } else {
+        bearingTarget = prefs.rotate === 'south' ? 180 : 0;
+      }
+    } else if (manualBearing != null) {
+      bearingTarget = manualBearing;
+    } else if (prefs.rotate === 'north') {
+      bearingTarget = 0;
+    } else if (prefs.rotate === 'south') {
+      bearingTarget = 180;
+    }
   }
 
   function syncCompass(angleDeg) {
@@ -1447,8 +1479,9 @@
     const btn = $('compass');
     const modeEl = $('compass-mode');
     if (!btn || !needle) return;
-    const info = COMPASS_LABELS[prefs.rotate] || COMPASS_LABELS.auto;
-    const angle = angleDeg != null ? angleDeg : (view3d ? bearing : (prefs.rotate === 'south' ? 180 : 0));
+    const free = Boolean(!follow && manualBearing != null);
+    const info = free ? ['LIBRE', 'rotation libre (toucher pour changer)'] : (COMPASS_LABELS[prefs.rotate] || COMPASS_LABELS.auto);
+    const angle = angleDeg != null ? angleDeg : bearing;
     needle.style.transform = `rotate(${Math.round(angle * 10) / 10}deg)`;
     if (modeEl) modeEl.textContent = info[0];
     btn.setAttribute('aria-label', `Rotation de la carte : ${info[1]} (toucher pour changer)`);
@@ -1458,38 +1491,41 @@
   function updateTruckIconRotation() {
     if (!truckIconEl) return;
     const h = currentHeadingDeg();
-    if (h == null) {
-      truckIconEl.style.transform = view3d ? `rotate(${-bearing}deg)` : '';
-      return;
+    if (follow && IS_PHONE) {
+      // Suivi telephone : le nez du camion reste toujours vers le haut de l'ecran.
+      // La carte est tournee par --map-rot (bearing), on compense dans le repere local.
+      truckIconEl.style.transform = `rotate(${(-bearing).toFixed(2)}deg)`;
+    } else if (h != null) {
+      // Hors suivi (ou bureau) : la fleche indique le cap reel dans le repere de la carte.
+      truckIconEl.style.transform = `rotate(${h}deg)`;
+    } else {
+      truckIconEl.style.transform = `rotate(${(-bearing).toFixed(2)}deg)`;
     }
-    const rot = !view3d && prefs.rotate === 'south' ? h - 180 : h;
-    truckIconEl.style.transform = `rotate(${rot}deg)`;
+  }
+
+  function updateRotSouthClass() {
+    const south = !follow && manualBearing == null && prefs.rotate === 'south';
+    document.body.classList.toggle('rot-south', south);
+  }
+
+  function applyBearingVisual() {
+    const mapEl = $('map');
+    if (mapEl) mapEl.style.setProperty('--map-rot', `${bearing.toFixed(2)}deg`);
+    updateTruckIconRotation();
+    syncCompass(bearing);
   }
 
   function startBearingLoop() {
     if (bearingRaf) return;
     const tick = () => {
-      const mapEl = $('map');
-      if (!view3d || !mapEl) { bearingRaf = null; return; }
       const diff = shortestAngle(bearing, bearingTarget);
       if (Math.abs(diff) > 0.05) {
-        bearing += diff * 0.16;
-        mapEl.style.setProperty('--map-rot', `${bearing.toFixed(2)}deg`);
-        syncCompass(bearing);
-        updateTruckIconRotation();
+        bearing = normalizeDeg(bearing + diff * 0.16);
+        applyBearingVisual();
       }
       bearingRaf = requestAnimationFrame(tick);
     };
     bearingRaf = requestAnimationFrame(tick);
-  }
-
-  function stopBearingLoop() {
-    if (bearingRaf) cancelAnimationFrame(bearingRaf);
-    bearingRaf = null;
-    bearing = 0;
-    bearingTarget = 0;
-    const mapEl = $('map');
-    if (mapEl) mapEl.style.removeProperty('--map-rot');
   }
 
   // 3D inclinee sur telephone tant qu'on est assez zoome, en suivi comme apres un
@@ -1497,31 +1533,15 @@
   // glissement. Seul le dezoom sous 6 repasse en 2D vue du dessus.
   function computeView3d() {
     if (!IS_PHONE || !mapReady || !map) return false;
+    if (gestureActive) return view3d;
     return map.getZoom() >= 6;
-  }
-
-  // En 3D ou en 2D "Sud en haut", la carte est tournee : Leaflet ne gere pas cette
-  // rotation. On desactive son glissement natif et on deplace la carte nous-memes.
-  function customPanMode() {
-    return Boolean(mapReady && (view3d || (!view3d && prefs.rotate === 'south')));
   }
 
   function applyMapHandlers() {
     if (!map) return;
-    const south2d = !view3d && prefs.rotate === 'south';
-    const custom = view3d || south2d;
-    if (map.dragging) {
-      if (custom && map.dragging.enabled()) map.dragging.disable();
-      else if (!custom && !map.dragging.enabled()) map.dragging.enable();
-    }
-    if (map.touchZoom) {
-      if (south2d && map.touchZoom.enabled()) map.touchZoom.disable();
-      else if (!south2d && !map.touchZoom.enabled()) map.touchZoom.enable();
-    }
-    if (map.doubleClickZoom) {
-      if (south2d && map.doubleClickZoom.enabled()) map.doubleClickZoom.disable();
-      else if (!south2d && !map.doubleClickZoom.enabled()) map.doubleClickZoom.enable();
-    }
+    if (map.dragging && map.dragging.enabled()) map.dragging.disable();
+    if (map.touchZoom && map.touchZoom.enabled()) map.touchZoom.disable();
+    if (map.doubleClickZoom && map.doubleClickZoom.enabled()) map.doubleClickZoom.disable();
   }
 
   function applyViewMode() {
@@ -1529,21 +1549,19 @@
     view3d = on;
     document.body.classList.toggle('view-3d', on);
     document.body.classList.toggle('is-following', follow);
-    document.body.classList.toggle('rot-south', prefs.rotate === 'south');
+    updateRotSouthClass();
     const mapEl = $('map');
     if (mapEl) mapEl.classList.toggle('smooth-follow', follow);
     if (mapReady && map) {
       applyMapHandlers();
       map.invalidateSize();
-    }
-    if (on) {
-      bearingTarget = targetBearingFor3d();
-      startBearingLoop();
+      refreshRotationTarget();
+      applyBearingVisual();
     } else {
-      stopBearingLoop();
+      updateTruckIconRotation();
+      syncCompass(bearing);
     }
-    updateTruckIconRotation();
-    syncCompass();
+    startBearingLoop();
     const recenter = $('recenter');
     if (recenter) recenter.classList.toggle('is-on', follow);
     updateGuidance();
@@ -1552,63 +1570,156 @@
   // Deplace la carte a partir d'un mouvement du doigt en pixels ecran.
   // En 3D la carte est inclinee (rotateX 40deg), tournee (rotateZ bearing) et vue
   // avec de la perspective : on inverse cette transformation pour que le contenu
-  // reste sous le doigt (sans saut ni derive vers un autre endroit).
+  // reste sous le doigt. En 2D, on inverse la rotation CSS.
   function panMapFromScreenDelta(dx, dy) {
     if (!map || (!dx && !dy)) return;
+    const theta = (bearing * Math.PI) / 180;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
     if (view3d) {
-      const theta = (bearing * Math.PI) / 180;
-      const c = Math.cos(theta);
-      const s = Math.sin(theta);
       const tilt = (40 * Math.PI) / 180;
       const k = Math.cos(tilt) + (0.32 * window.innerHeight * Math.sin(tilt)) / 1600;
       const lx = c * dx + (s * dy) / k;
       const ly = -s * dx + (c * dy) / k;
       map.panBy([-lx, -ly], { animate: false });
-    } else if (prefs.rotate === 'south') {
-      map.panBy([dx, dy], { animate: false });
     } else {
-      map.panBy([-dx, -dy], { animate: false });
+      const lx = c * dx + s * dy;
+      const ly = -s * dx + c * dy;
+      map.panBy([-lx, -ly], { animate: false });
     }
   }
 
-  // Glissement manuel de la carte quand elle est tournee (3D ou 2D Sud en haut) :
-  // le contenu suit le doigt depuis la position affichee, sans saut de rotation.
+  // Gestes sur la carte : un doigt (ou la souris) = deplacer, deux doigts = pincer
+  // pour zoomer et tourner la carte. Les evenements sont captures avant Leaflet pour
+  // que ses gestionnaires natifs (penses pour une carte non tournee) ne s'y melangent pas.
   function bindCustomMapPan() {
     const el = $('map');
     if (!el) return;
-    let gesture = null;
-    el.addEventListener('pointerdown', (ev) => {
-      if (!customPanMode()) return;
+    const pointers = new Map();
+    let pan = null;
+    let pinch = null;
+
+    const beginPan = (id) => {
+      const p = pointers.get(id);
+      if (!p) return;
+      pan = { id, startX: p.x, startY: p.y, lastX: p.x, lastY: p.y, started: false };
+    };
+    const beginPinch = () => {
+      const pts = [...pointers.values()].slice(0, 2);
+      if (pts.length < 2 || !map) return;
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const angle = (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      pinch = {
+        ids: [pts[0].id, pts[1].id],
+        dist0: Math.max(1, dist),
+        angle0: angle,
+        zoom0: map.getZoom(),
+        center: map.getSize().divideBy(2),
+        rotating: false,
+        bearing0: bearing,
+      };
+      pan = null;
+      gestureActive = true;
+    };
+
+    const onMove = (ev) => {
+      const p = pointers.get(ev.pointerId);
+      if (!p) return;
+      p.x = ev.clientX;
+      p.y = ev.clientY;
+      if (pinch && pinch.ids.includes(ev.pointerId) && pointers.size >= 2) {
+        const a = pointers.get(pinch.ids[0]);
+        const b = pointers.get(pinch.ids[1]);
+        if (!a || !b) return;
+        const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+        const zoom = pinch.zoom0 + Math.log2(dist / pinch.dist0);
+        if (map && Number.isFinite(zoom)) {
+          const z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom));
+          map.setZoomAround(pinch.center, z, { animate: false });
+        }
+        const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        if (!pinch.rotating && Math.abs(shortestAngle(pinch.angle0, angle)) > 8) {
+          pinch.rotating = true;
+          pinch.bearing0 = bearing;
+          if (follow) setFollow(false);
+          manualBearing = normalizeDeg(bearing);
+        }
+        if (pinch.rotating) {
+          // L'ecart est mesure depuis l'angle initial du pincement : les deux doigts
+          // ne bougent jamais exactement en meme temps, sans cela on perdrait une partie
+          // de la rotation.
+          const delta = shortestAngle(pinch.angle0, angle);
+          manualBearing = normalizeDeg(pinch.bearing0 + delta);
+          bearing = manualBearing;
+          bearingTarget = manualBearing;
+          updateRotSouthClass();
+          applyBearingVisual();
+        }
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        return;
+      }
+      if (pan && pan.id === ev.pointerId && !pinch) {
+        if (!pan.started) {
+          if (Math.hypot(p.x - pan.startX, p.y - pan.startY) < 8) return;
+          pan.started = true;
+          if (follow) setFollow(false);
+          pan.lastX = pan.startX;
+          pan.lastY = pan.startY;
+        }
+        const dx = p.x - pan.lastX;
+        const dy = p.y - pan.lastY;
+        pan.lastX = p.x;
+        pan.lastY = p.y;
+        if (dx || dy) {
+          panMapFromScreenDelta(dx, dy);
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      }
+    };
+
+    const onDown = (ev) => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea, .leaflet-control')) return;
-      if (gesture) { gesture.cancelled = true; return; } // deuxieme doigt : on laisse le pincement a Leaflet
-      gesture = { id: ev.pointerId, startX: ev.clientX, startY: ev.clientY, lastX: ev.clientX, lastY: ev.clientY, started: false, cancelled: false };
-      try { el.setPointerCapture(ev.pointerId); } catch (_) { /* rien */ }
-    });
-    el.addEventListener('pointermove', (ev) => {
-      const g = gesture;
-      if (!g || g.id !== ev.pointerId || g.cancelled) return;
-      if (!g.started) {
-        const tx = ev.clientX - g.startX;
-        const ty = ev.clientY - g.startY;
-        if (Math.hypot(tx, ty) < 8) return;
-        g.started = true;
-        if (follow) setFollow(false);
-        // Le premier deplacement rattrape tout le mouvement depuis le toucher.
-        g.lastX = g.startX;
-        g.lastY = g.startY;
-      }
-      const dx = ev.clientX - g.lastX;
-      const dy = ev.clientY - g.lastY;
-      g.lastX = ev.clientX;
-      g.lastY = ev.clientY;
-      if (!dx && !dy) return;
-      panMapFromScreenDelta(dx, dy);
+      if (pointers.size >= 2) return;
       ev.preventDefault();
-    });
-    const end = (ev) => { if (gesture && (!ev || ev.pointerId === gesture.id)) gesture = null; };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
+      ev.stopImmediatePropagation();
+      pointers.set(ev.pointerId, { id: ev.pointerId, x: ev.clientX, y: ev.clientY });
+      try { el.setPointerCapture(ev.pointerId); } catch (_) { /* rien */ }
+      if (pointers.size === 1) {
+        gestureActive = false;
+        beginPan(ev.pointerId);
+      } else if (pointers.size === 2) {
+        beginPinch();
+      }
+    };
+
+    const onUp = (ev) => {
+      if (!pointers.has(ev.pointerId)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      pointers.delete(ev.pointerId);
+      try { el.releasePointerCapture(ev.pointerId); } catch (_) { /* rien */ }
+      // Un pincement peut avoir change le zoom (donc la vue 3D/2D) : on garde la vue
+      // en cours tant qu'un doigt reste pose, puis on l'applique quand tout est leve.
+      if (pinch) pinch = null;
+      if (pointers.size === 1) {
+        beginPan([...pointers.keys()][0]);
+        return;
+      }
+      if (pan && pan.id === ev.pointerId) pan = null;
+      if (pointers.size === 0) {
+        const afterPinch = gestureActive;
+        gestureActive = false;
+        if (afterPinch && mapReady) applyViewMode();
+      }
+    };
+
+    el.addEventListener('pointerdown', onDown, { capture: true, passive: false });
+    el.addEventListener('pointermove', onMove, { capture: true, passive: false });
+    el.addEventListener('pointerup', onUp, { capture: true, passive: false });
+    el.addEventListener('pointercancel', onUp, { capture: true, passive: false });
   }
 
   /* ===================== Ecran maintenu allume (telephone) ===================== */

@@ -75,11 +75,24 @@ strong, b, .speed-val, .metric-val, .clock-val { font-variant-numeric: tabular-n
   z-index: 0;
   background: #0a0d10;
   touch-action: none;
+  transform-origin: 50% 50%;
 }
-/* 2D "Sud en haut" : la carte est tournee de 180 degres (le glissement est gere par app.js). */
-body.rot-south:not(.view-3d) .map { transform: rotate(180deg); }
-body.rot-south:not(.view-3d) .city-label-text,
-body.rot-south:not(.view-3d) .dest-pin-inner { transform: rotate(180deg); }
+/* Bureau : la carte 2D reste plein ecran (rotation 0 ou 180 degres, sans coin vide). */
+body:not(.is-phone) .map { transform: rotate(var(--map-rot, 0deg)); }
+/* Telephone : carte carree plus grande que l'ecran et centree, pour tourner dans
+   n'importe quel sens (CAP, SUD ou rotation libre a deux doigts) sans coin vide. */
+body.is-phone .map {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 130vmax;
+  height: 130vmax;
+  transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
+}
+/* En 2D, les libelles et l'epingle de destination restent a l'endroit quelle que soit
+   la rotation de la carte (CAP, SUD ou rotation libre a deux doigts). */
+body:not(.view-3d) .city-label-text,
+body:not(.view-3d) .dest-pin-inner { transform: rotate(calc(-1 * var(--map-rot, 0deg))); }
 .city-label-text { display: inline-block; }
 
 /* ===================== Vue 3D inclinee (facon GPS, sans ciel) ===================== */
@@ -218,7 +231,7 @@ body.view-3d .leaflet-tooltip-pane { display: none; }
   height: 40px;
   display: grid;
   place-items: center;
-  transition: transform 0.12s linear, opacity 0.2s;
+  transition: opacity 0.2s;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
 }
 .truck-marker .truck-icon svg { display: block; }
@@ -1046,7 +1059,7 @@ body.panels-hidden .side-col { display: none; }
 @media (orientation: portrait) {
   body.sheet-open .install-notice, body.sheet-dragging .install-notice { display: none; }
 
-  .map { height: auto; inset: 0; border-bottom: none; }
+  .map { border-bottom: none; }
   .map-vignette { background: linear-gradient(180deg, rgba(6, 8, 10, 0.55) 0%, rgba(6, 8, 10, 0) 14%, rgba(6, 8, 10, 0) 68%, rgba(6, 8, 10, 0.5) 100%); }
   .brand { display: none; }
   .game-clock { display: none; }
