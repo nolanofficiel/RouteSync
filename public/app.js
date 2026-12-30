@@ -27,6 +27,9 @@
   const PREFS_KEY = 'routesync:prefs';
   const TOKEN_KEY = 'routesync:token';
   const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true, view3d: null, rotate: 'auto' };
+  // Zoom du suivi : un peu plus pres du camion sur telephone (maxZoom de la carte : 8).
+  const FOLLOW_ZOOM_PHONE = 7.5;
+  const FOLLOW_ZOOM_DESKTOP = 7;
   const FALLBACK_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
   const $ = (id) => document.getElementById(id);
@@ -316,7 +319,7 @@
     $('recenter').classList.toggle('is-on', follow);
     if (!mapReady) return;
     if (follow) {
-      if (map.getZoom() < 6) map.setZoom(7);
+      if (map.getZoom() < 6) map.setZoom(IS_PHONE ? FOLLOW_ZOOM_PHONE : FOLLOW_ZOOM_DESKTOP);
       if (state && state.live && state.position) {
         map.panTo(toLatLng(state.position.x, state.position.z), { animate: false });
       }
@@ -391,7 +394,8 @@
     updateTruckIconRotation();
     if (!firstFixDone) {
       firstFixDone = true;
-      map.setView(ll, Math.max(6, Math.min(7, info.maxZoom)));
+      const startZoom = IS_PHONE ? FOLLOW_ZOOM_PHONE : FOLLOW_ZOOM_DESKTOP;
+      map.setView(ll, Math.max(6, Math.min(startZoom, info.maxZoom)));
       updateCityLabels(true);
     } else if (follow) {
       map.panTo(ll, { animate: false });
@@ -768,6 +772,10 @@
   }
 
   let guidanceSig = '';
+  // Dernieres valeurs ecrites dans le bandeau : on ne touche au DOM que si elles
+  // changent (reecrire tout le bandeau a chaque changement de distance le faisait clignoter).
+  const guidanceDom = { arrow: '', dist: '', instr: '', nextShown: null, nextArrow: '', nextText: '' };
+  let phoneStatusTop = '';
   // Sur telephone en portrait : place la pastille d'etat juste sous le bandeau de
   // navigation, dont la hauteur change avec la ligne « Puis ».
   function syncPhoneTopLayout() {
@@ -775,12 +783,15 @@
     const g = $('guidance');
     let portrait = false;
     try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (_) { /* rien */ }
-    if (!g || g.hidden || !portrait) {
-      style.removeProperty('--phone-status-top');
-      return;
+    let value = '';
+    if (g && !g.hidden && portrait) {
+      const rect = g.getBoundingClientRect();
+      if (rect.height > 0) value = `${Math.round(rect.bottom + 8)}px`;
     }
-    const rect = g.getBoundingClientRect();
-    if (rect.height > 0) style.setProperty('--phone-status-top', `${Math.round(rect.bottom + 8)}px`);
+    if (value === phoneStatusTop) return;
+    phoneStatusTop = value;
+    if (value) style.setProperty('--phone-status-top', value);
+    else style.removeProperty('--phone-status-top');
   }
   function updateGuidance(nextState) {
     const s = nextState || state;
@@ -801,14 +812,14 @@
 
     const g = $('guidance');
     if (!g || !IS_PHONE || !data) {
-      if (g) g.hidden = true;
-      document.body.classList.remove('has-guidance');
+      if (g && !g.hidden) g.hidden = true;
+      if (document.body.classList.contains('has-guidance')) document.body.classList.remove('has-guidance');
       guidanceSig = '';
       syncPhoneTopLayout();
       return;
     }
-    g.hidden = false;
-    document.body.classList.add('has-guidance');
+    if (g.hidden) g.hidden = false;
+    if (!document.body.classList.contains('has-guidance')) document.body.classList.add('has-guidance');
     const distTxt = formatDistance(data.next.distM) || '—';
     const instr = guidanceLabel(data.next);
     const nextType = data.after ? data.after.type : '';
@@ -816,14 +827,35 @@
     const sig = `${data.next.type}|${data.next.exit}|${distTxt}|${nextType}|${nextExit}`;
     if (sig === guidanceSig) return;
     guidanceSig = sig;
-    $('gd-arrow').innerHTML = guidanceArrow(data.next.type);
-    $('gd-dist').textContent = distTxt;
-    $('gd-instr').textContent = instr;
-    const nextRow = $('gd-next');
-    nextRow.hidden = !data.after;
-    if (data.after) {
-      $('gd-next-arrow').innerHTML = guidanceArrow(nextType);
-      $('gd-next-text').textContent = guidanceShort(data.after);
+    // Mises a jour ciblees : la fleche n'est recreee que si le type change, les textes
+    // ne sont reecrits que s'ils changent (pas de clignotement quand la distance defile).
+    if (guidanceDom.arrow !== data.next.type) {
+      guidanceDom.arrow = data.next.type;
+      $('gd-arrow').innerHTML = guidanceArrow(data.next.type);
+    }
+    if (guidanceDom.dist !== distTxt) {
+      guidanceDom.dist = distTxt;
+      $('gd-dist').textContent = distTxt;
+    }
+    if (guidanceDom.instr !== instr) {
+      guidanceDom.instr = instr;
+      $('gd-instr').textContent = instr;
+    }
+    const hasNext = Boolean(data.after);
+    if (guidanceDom.nextShown !== hasNext) {
+      guidanceDom.nextShown = hasNext;
+      $('gd-next').hidden = !hasNext;
+    }
+    if (hasNext) {
+      if (guidanceDom.nextArrow !== nextType) {
+        guidanceDom.nextArrow = nextType;
+        $('gd-next-arrow').innerHTML = guidanceArrow(nextType);
+      }
+      const nextTxt = guidanceShort(data.after);
+      if (guidanceDom.nextText !== nextTxt) {
+        guidanceDom.nextText = nextTxt;
+        $('gd-next-text').textContent = nextTxt;
+      }
     }
     syncPhoneTopLayout();
   }
@@ -1575,17 +1607,18 @@
   }
 
   // Deplace la carte a partir d'un mouvement du doigt en pixels ecran.
-  // En 3D la carte est inclinee (rotateX 40deg), tournee (rotateZ bearing) et vue
-  // avec de la perspective : on inverse cette transformation pour que le contenu
-  // reste sous le doigt. En 2D, on inverse la rotation CSS.
+  // En 3D la carte est inclinee (rotateX 44deg), tournee (rotateZ bearing) et vue
+  // avec de la perspective (1400px) : on inverse cette transformation pour que le
+  // contenu reste sous le doigt. En 2D, on inverse la rotation CSS.
   function panMapFromScreenDelta(dx, dy) {
     if (!map || (!dx && !dy)) return;
     const theta = (bearing * Math.PI) / 180;
     const c = Math.cos(theta);
     const s = Math.sin(theta);
     if (view3d) {
-      const tilt = (40 * Math.PI) / 180;
-      const k = Math.cos(tilt) + (0.32 * window.innerHeight * Math.sin(tilt)) / 1600;
+      // Memes valeurs que la vue 3D CSS (styles.css) : rotateX 44deg, perspective 1400px.
+      const tilt = (44 * Math.PI) / 180;
+      const k = Math.cos(tilt) + (0.32 * window.innerHeight * Math.sin(tilt)) / 1400;
       const lx = c * dx + (s * dy) / k;
       const ly = -s * dx + (c * dy) / k;
       map.panBy([-lx, -ly], { animate: false });
