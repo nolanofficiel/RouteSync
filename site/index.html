@@ -3,17 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#071019">
   <title>RouteSync — GPS temps réel pour Euro Truck Simulator 2</title>
   <meta name="description" content="RouteSync affiche ton camion, ta livraison et ta route en direct sur ton téléphone pendant que tu joues à Euro Truck Simulator 2. Télécharge la dernière version pour Windows.">
+  <link rel="canonical" href="https://nolanofficiel.github.io/RouteSync/">
   <meta property="og:title" content="RouteSync — GPS temps réel pour ETS2">
   <meta property="og:description" content="Carte ETS2 réelle, itinéraire réel, guidage aux intersections et téléphone comme GPS. Téléchargement gratuit.">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/png" href="icon-192.png">
+  <meta property="og:url" content="https://nolanofficiel.github.io/RouteSync/">
+  <meta property="og:image" content="https://nolanofficiel.github.io/RouteSync/icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="RouteSync — GPS temps réel pour ETS2">
+  <meta name="twitter:description" content="Carte ETS2 réelle, itinéraire réel, guidage aux intersections et téléphone comme GPS.">
+  <meta name="twitter:image" content="https://nolanofficiel.github.io/RouteSync/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="app.js?v=2" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
   <header class="top">
     <div class="wrap top-inner">
       <a class="brand" href="#top" aria-label="RouteSync, accueil">
@@ -23,6 +34,7 @@
       <nav class="nav" aria-label="Navigation">
         <a href="#presentation">Présentation</a>
         <a href="#fonctionnalites">Fonctionnalités</a>
+        <a href="#faq">Questions</a>
         <a href="#telecharger">Télécharger</a>
         <a href="#versions">Versions</a>
         <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">GitHub</a>
@@ -30,14 +42,16 @@
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero wrap">
+  <main id="contenu">
+    <span id="top"></span>
+
+    <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy">
         <div class="hero-head">
           <img src="icon-192.png" alt="Logo RouteSync" width="84" height="84">
           <div>
             <p class="eyebrow">GPS compagnon pour Euro Truck Simulator 2</p>
-            <h1>Ton camion et ta route, en vrai, sur ton téléphone.</h1>
+            <h1 id="hero-title">Ton camion et ta route, en vrai, sur ton téléphone.</h1>
           </div>
         </div>
         <p class="lead">RouteSync lit la télémétrie réelle du jeu et affiche la carte ETS2, ta position, ton itinéraire et la prochaine direction sur un téléphone posé à côté de toi. L'application Windows installe le serveur, le plugin du jeu et la télémétrie en un clic.</p>
@@ -46,12 +60,12 @@
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1Zm-7 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/></svg>
             Télécharger la dernière version
           </a>
-          <a class="btn btn-ghost" href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Voir toutes les versions</a>
+          <a class="btn btn-ghost" href="#fonctionnalites">Voir les fonctionnalités</a>
         </div>
         <div class="hero-meta" id="hero-meta">
           <span>Windows 10 / 11</span>
           <span>Euro Truck Simulator 2</span>
-          <span>Téléphone via navigateur ou PWA</span>
+          <span>Téléphone : navigateur ou PWA</span>
           <span>100 % télémétrie réelle</span>
         </div>
       </div>
@@ -70,29 +84,93 @@
         </ul>
         <a class="btn btn-primary btn-block" id="download-btn" href="https://github.com/nolanofficiel/RouteSync/releases/download/v1.19.14/RouteSync-Setup-1.19.14.exe">Télécharger pour Windows (.exe)</a>
         <p class="fine" id="download-meta">Installateur Windows 64 bits, Node.js inclus. Dernière version publiée sur GitHub.</p>
+        <a class="release-link" id="latest-release-link" href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.14" target="_blank" rel="noopener">Lire les notes de version <span aria-hidden="true">→</span></a>
       </aside>
     </section>
 
-    <section id="presentation" class="section wrap">
-      <h2>À quoi ça consiste ?</h2>
+    <section class="trust wrap" aria-label="Points clés">
+      <div class="trust-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8.5V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-2.5"/><path d="M21 8.5h-5a3.5 3.5 0 0 0 0 7h5"/><circle cx="16" cy="12" r="1" fill="currentColor" stroke="none"/></svg>
+        <div><strong>Tout-en-un</strong><span>Installateur Windows 10 / 11, Node.js et plugin inclus</span></div>
+      </div>
+      <div class="trust-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z"/><path d="M9 4v14M15 6v14"/></svg>
+        <div><strong>Carte ETS2 réelle</strong><span>Routes, villes et icônes du jeu, DLC possédés uniquement</span></div>
+      </div>
+      <div class="trust-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/><path d="m9.5 9 2.5 2 2.5-2"/><path d="M12 11V7"/></svg>
+        <div><strong>Téléphone en GPS</strong><span>Wi-Fi local ou HTTPS, ajout à l'écran d'accueil</span></div>
+      </div>
+      <div class="trust-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.4 7 10 4.1-1.6 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div><strong>Zéro donnée inventée</strong><span>Télémétrie et réseau routier réels, champs absents affichés « -- »</span></div>
+      </div>
+    </section>
+
+    <section id="fonctionnement" class="section wrap" aria-labelledby="how-title">
+      <p class="eyebrow">En 3 étapes</p>
+      <h2 id="how-title">Du PC au téléphone en quelques minutes</h2>
+      <div class="steps">
+        <article class="card step">
+          <div class="step-top">
+            <span class="step-num">1</span>
+            <svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v5m0 0-2-2m2 2 2-2"/></svg>
+          </div>
+          <h3>Installe RouteSync sur le PC</h3>
+          <p>Lance l'installateur Windows. Il copie l'application, Node.js, le plugin du jeu et le lecteur de télémétrie. Aucun autre téléchargement n'est nécessaire.</p>
+        </article>
+        <article class="card step">
+          <div class="step-top">
+            <span class="step-num">2</span>
+            <svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a4 4 0 0 1 3.9 3.1l.8 4.1a2.5 2.5 0 0 1-4.4 2.1L15.5 16h-7l-1.8 1.3a2.5 2.5 0 0 1-4.4-2.1l.8-4.1A4 4 0 0 1 7 8Z"/><path d="M8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg>
+          </div>
+          <h3>Lance Euro Truck Simulator 2</h3>
+          <p>RouteSync démarre le serveur et la télémétrie sur le PC. Le plugin se charge avec le jeu et la position du camion arrive en direct.</p>
+        </article>
+        <article class="card step">
+          <div class="step-top">
+            <span class="step-num">3</span>
+            <svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+          </div>
+          <h3>Ouvre la carte sur ton téléphone</h3>
+          <p>Sur le même Wi-Fi, ouvre l'adresse locale affichée dans les Paramètres. Pour y accéder en 4G / 5G, utilise l'adresse HTTPS Tailscale avec le jeton.</p>
+        </article>
+      </div>
+      <p class="steps-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        Aucun compte RouteSync et aucun serveur externe : le serveur tourne sur ton PC et tes appareils s'y connectent directement.
+      </p>
+    </section>
+
+    <section id="presentation" class="section wrap" aria-labelledby="about-title">
+      <p class="eyebrow">Présentation</p>
+      <h2 id="about-title">À quoi ça consiste ?</h2>
       <div class="two-col">
         <div>
           <p>RouteSync est un GPS compagnon pour <strong>Euro Truck Simulator 2</strong>. Le plugin fourni lit les données réelles du jeu : position du camion, cap, vitesse, carburant, livraison en cours. Le serveur les envoie à une page web que tu ouvres sur ton téléphone ou sur ton PC.</p>
           <p>La page affiche la carte avec les vraies routes du jeu, le tracé du chemin déjà parcouru (orange) et l'itinéraire restant (bleu clair). En suivi, la carte tourne avec le camion et la flèche reste toujours tournée vers le haut de l'écran. Tu peux aussi déplacer la carte à un doigt, zoomer et tourner avec deux doigts, ou choisir le nord ou le sud.</p>
+          <p>L'application Windows <strong>RouteSync.exe</strong> affiche la carte dans sa propre fenêtre, démarre le serveur et la télémétrie, reste près de l'horloge quand tu fermes la fenêtre et propose un bouton <strong>Mettre à jour</strong> dès qu'une nouvelle version sort.</p>
         </div>
         <div class="card note-card">
           <h3>Ce que RouteSync n'invente pas</h3>
           <p>Le SDK du jeu ne fournit ni la polyligne du GPS interne, ni les instructions de virage. RouteSync calcule donc l'itinéraire sur le <strong>réseau routier réel d'ETS2</strong> et lit les manœuvres réelles des routes. Aucune position, aucune vitesse et aucun tracé ne sont fabriqués : un champ absent s'affiche « Indisponible » ou « -- ».</p>
+          <ul class="source-chips" aria-label="Sources de données">
+            <li>Carte : ETS2-map-toolkit</li>
+            <li>Itinéraire : TruckNav-Maps</li>
+            <li>Télémétrie : TruckSim-GPS</li>
+            <li>Affichage : Leaflet</li>
+          </ul>
           <p><a href="https://github.com/nolanofficiel/RouteSync/blob/main/docs/AUDIT.md" target="_blank" rel="noopener">Lire l'audit des données réelles</a></p>
         </div>
       </div>
     </section>
 
-    <section id="fonctionnalites" class="section wrap">
-      <h2>Fonctionnalités</h2>
-      <p class="section-intro">Tout ce que fait RouteSync, avec la source de chaque donnée.</p>
+    <section id="fonctionnalites" class="section wrap" aria-labelledby="features-title">
+      <p class="eyebrow">Fonctionnalités</p>
+      <h2 id="features-title">Tout ce que fait RouteSync</h2>
+      <p class="section-intro">Chaque fonction est indiquée avec la source de sa donnée.</p>
       <div class="table-scroll">
-        <table class="feature-table">
+        <table class="feature-table stack-mobile">
           <thead>
             <tr>
               <th scope="col">Fonction</th>
@@ -103,48 +181,48 @@
           <tbody>
             <tr>
               <th scope="row">Carte ETS2 réelle</th>
-              <td>Routes, autoroutes, bretelles, ronds-points, villes et icônes d'entreprises. Fond uni sombre : aucune côte ni mer dessinée par approximation, donc une route réelle ne peut plus apparaître dans l'eau.</td>
-              <td>Tuiles extraites de la carte du jeu (ETS2-map-toolkit / TsMap).</td>
+              <td data-label="Ce que ça fait">Routes, autoroutes, bretelles, ronds-points, villes et icônes d'entreprises. Fond uni sombre : aucune côte ni mer dessinée par approximation, donc une route réelle ne peut plus apparaître dans l'eau.</td>
+              <td data-label="Source / remarque">Tuiles extraites de la carte du jeu (ETS2-map-toolkit / TsMap).</td>
             </tr>
             <tr>
               <th scope="row">Camion en direct</th>
-              <td>Position, cap, vitesse, limitation, rapport, carburant, régulateur, compteur, état du jeu (en pause, déconnecté…).</td>
-              <td>Télémétrie réelle lue par le plugin TruckSim-GPS fourni.</td>
+              <td data-label="Ce que ça fait">Position, cap, vitesse, limitation, rapport, carburant, régulateur, compteur, état du jeu (en pause, déconnecté…).</td>
+              <td data-label="Source / remarque">Télémétrie réelle lue par le plugin TruckSim-GPS fourni.</td>
             </tr>
             <tr>
               <th scope="row">Itinéraire restant</th>
-              <td>Tracé bleu clair depuis le camion jusqu'à l'entrepôt réel de la livraison.</td>
-              <td>Calculé sur le réseau routier réel ETS2 (graphe TruckNav-Maps). Le SDK ne fournit pas le GPS interne du jeu.</td>
+              <td data-label="Ce que ça fait">Tracé bleu clair depuis le camion jusqu'à l'entrepôt réel de la livraison.</td>
+              <td data-label="Source / remarque">Calculé sur le réseau routier réel ETS2 (graphe TruckNav-Maps). Le SDK ne fournit pas le GPS interne du jeu.</td>
             </tr>
             <tr>
               <th scope="row">Chemin parcouru</th>
-              <td>Tracé orange des positions réellement roulées, conservé entre les sessions et effaçable dans les Paramètres.</td>
-              <td>Positions réelles enregistrées par le serveur.</td>
+              <td data-label="Ce que ça fait">Tracé orange des positions réellement roulées, conservé entre les sessions et effaçable dans les Paramètres.</td>
+              <td data-label="Source / remarque">Positions réelles enregistrées par le serveur.</td>
             </tr>
             <tr>
               <th scope="row">Guidage aux intersections</th>
-              <td>Prochaine direction : « Tout droit », « Tournez à gauche », « Tournez à droite », « Faites demi-tour » ou « 1re / 2e / 3e… sortie du rond-point », avec la ligne « Puis » pour le virage suivant.</td>
-              <td>Manœuvres réelles des routes ETS2 (gauche, droite, rond-point, sortie).</td>
+              <td data-label="Ce que ça fait">Prochaine direction : « Tout droit », « Tournez à gauche », « Tournez à droite », « Faites demi-tour » ou « 1re / 2e / 3e… sortie du rond-point », avec la ligne « Puis » pour le virage suivant.</td>
+              <td data-label="Source / remarque">Manœuvres réelles des routes ETS2 (gauche, droite, rond-point, sortie).</td>
             </tr>
             <tr>
               <th scope="row">Téléphone</th>
-              <td>Carte tactile : un doigt déplace, deux doigts zooment et tournent librement. En suivi : vue 3D inclinée et flèche toujours vers le haut de l'écran. Boussole CAP / NORD / SUD / LIBRE, bouton Recentrer, une seule feuille en bas, écran maintenu allumé, ajout à l'écran d'accueil (PWA).</td>
-              <td>Page web servie par l'application Windows, en Wi-Fi local ou en HTTPS.</td>
+              <td data-label="Ce que ça fait">Carte tactile : un doigt déplace, deux doigts zooment et tournent librement. En suivi : vue 3D inclinée et flèche toujours vers le haut de l'écran. Boussole CAP / NORD / SUD / LIBRE, bouton Recentrer, une seule feuille en bas, écran maintenu allumé, ajout à l'écran d'accueil (PWA).</td>
+              <td data-label="Source / remarque">Page web servie par l'application Windows, en Wi-Fi local ou en HTTPS.</td>
             </tr>
             <tr>
               <th scope="row">Application Windows</th>
-              <td>RouteSync.exe : fenêtre avec la carte intégrée, démarrage du serveur et de la télémétrie, icône près de l'horloge, bouton Mettre à jour et mise à jour automatique.</td>
-              <td>Installateur avec Node.js inclus, plugin copié automatiquement.</td>
+              <td data-label="Ce que ça fait">RouteSync.exe : fenêtre avec la carte intégrée, démarrage du serveur et de la télémétrie, icône près de l'horloge, bouton Mettre à jour et mise à jour automatique.</td>
+              <td data-label="Source / remarque">Installateur avec Node.js inclus, plugin copié automatiquement.</td>
             </tr>
             <tr>
               <th scope="row">DLC possédés uniquement</th>
-              <td>Les routes des DLC de carte non achetés sont masquées proprement et seules les villes possédées sont affichées.</td>
-              <td>Fichiers dlc_*.scs installés et polygones réels des secteurs.</td>
+              <td data-label="Ce que ça fait">Les routes des DLC de carte non achetés sont masquées proprement et seules les villes possédées sont affichées.</td>
+              <td data-label="Source / remarque">Fichiers dlc_*.scs installés et polygones réels des secteurs.</td>
             </tr>
             <tr>
               <th scope="row">Données honnêtes</th>
-              <td>Aucune donnée fictive. Limites du SDK expliquées clairement, sans inventer de virage ni de position.</td>
-              <td>Documenté dans docs/AUDIT.md et docs/ARCHITECTURE.md.</td>
+              <td data-label="Ce que ça fait">Aucune donnée fictive. Limites du SDK expliquées clairement, sans inventer de virage ni de position.</td>
+              <td data-label="Source / remarque">Documenté dans docs/AUDIT.md et docs/ARCHITECTURE.md.</td>
             </tr>
           </tbody>
         </table>
@@ -152,7 +230,7 @@
 
       <h3 class="subhead">Ce qu'il faut pour l'utiliser</h3>
       <div class="table-scroll">
-        <table class="feature-table compact">
+        <table class="feature-table compact stack-mobile">
           <thead>
             <tr>
               <th scope="col">Élément</th>
@@ -160,21 +238,66 @@
             </tr>
           </thead>
           <tbody>
-            <tr><th scope="row">PC</th><td>Windows 10 ou 11 64 bits avec Euro Truck Simulator 2 installé.</td></tr>
-            <tr><th scope="row">Téléphone</th><td>Android ou iPhone avec un navigateur récent, sur le même Wi-Fi (adresse locale) ou via HTTPS (Tailscale).</td></tr>
-            <tr><th scope="row">Jeu</th><td>ETS2 lancé avec le plugin fourni par l'installateur ; version de carte actuelle 1.62.</td></tr>
-            <tr><th scope="row">Installation</th><td>L'installateur RouteSync-Setup-*.exe copie l'application, Node.js et le plugin ; les mises à jour se font ensuite depuis l'application.</td></tr>
+            <tr><th scope="row">PC</th><td data-label="Configuration">Windows 10 ou 11 64 bits avec Euro Truck Simulator 2 installé.</td></tr>
+            <tr><th scope="row">Téléphone</th><td data-label="Configuration">Android ou iPhone avec un navigateur récent, sur le même Wi-Fi (adresse locale) ou via HTTPS (Tailscale).</td></tr>
+            <tr><th scope="row">Jeu</th><td data-label="Configuration">ETS2 lancé avec le plugin fourni par l'installateur ; version de carte actuelle 1.62.</td></tr>
+            <tr><th scope="row">Installation</th><td data-label="Configuration">L'installateur RouteSync-Setup-*.exe copie l'application, Node.js et le plugin ; les mises à jour se font ensuite depuis l'application.</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
-    <section id="telecharger" class="section wrap">
+    <section id="faq" class="section wrap" aria-labelledby="faq-title">
+      <p class="eyebrow">Questions fréquentes</p>
+      <h2 id="faq-title">Les réponses avant de télécharger</h2>
+      <div class="faq-grid">
+        <details class="faq-item">
+          <summary>Faut-il installer une application sur le téléphone ?</summary>
+          <p>Non. RouteSync s'ouvre dans le navigateur du téléphone (Chrome, Firefox, Safari). Tu peux l'ajouter à l'écran d'accueil comme application web (PWA). Pour l'installer avec Chrome, utilise l'adresse HTTPS Tailscale affichée dans les Paramètres.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Est-ce que ça marche en 4G ou en 5G ?</summary>
+          <p>Oui, avec l'adresse HTTPS affichée dans <strong>Paramètres → Accès depuis Internet</strong> (tunnel Tailscale, jeton obligatoire). Sur le même Wi-Fi que le PC, l'adresse locale <code>http://IP-DU-PC:2000</code> suffit.</p>
+        </details>
+        <details class="faq-item">
+          <summary>D'où viennent les données affichées ?</summary>
+          <p>La position, le cap, la vitesse, le carburant et la livraison viennent de la télémétrie réelle du jeu, lue par le plugin fourni. L'itinéraire est calculé sur le réseau routier réel d'ETS2. Aucune donnée n'est inventée : un champ absent s'affiche « Indisponible » ou « -- ».</p>
+        </details>
+        <details class="faq-item">
+          <summary>Pourquoi la carte n'a-t-elle pas de côtes ni de pays ?</summary>
+          <p>Les tuiles réelles ETS2 contiennent les routes, les villes et les icônes, pas un fond géographique. L'ancien fond terre / mer était approximatif et décalé par rapport aux routes : il a été retiré. Le fond est uni sombre et seuls les DLC de carte possédés sont affichés.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Comment se passent les mises à jour ?</summary>
+          <p>Tu installes RouteSync une fois avec l'installateur Windows. L'application affiche un bouton <strong>Mettre à jour</strong> dès qu'une nouvelle version est publiée, et les mises à jour suivantes s'installent seules. Le bouton de ce site pointe toujours vers la dernière version publiée.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Le jeu doit-il rester lancé ?</summary>
+          <p>Oui : RouteSync lit les données du jeu en direct. Le serveur et le lecteur de télémétrie tournent sur le PC. Quand tu fermes la fenêtre de l'application Windows, elle reste près de l'horloge pour continuer à fonctionner.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Faut-il des droits administrateur ?</summary>
+          <p>Non. L'installation se fait par utilisateur dans <code>%LOCALAPPDATA%\Programs\RouteSync</code>, avec Node.js, le plugin et la télémétrie inclus. Seule la règle de pare-feu pour le téléphone en Wi-Fi local est facultative et demande l'accord administrateur.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Quels DLC de carte sont pris en compte ?</summary>
+          <p>Seuls les DLC de carte installés sur ton PC. RouteSync scanne les fichiers <code>dlc_*.scs</code> du jeu, masque les routes des régions non possédées avec les polygones réels des secteurs et n'affiche que les villes correspondantes.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="telecharger" class="section wrap" aria-labelledby="download-title">
       <div class="download-panel card">
         <div>
           <p class="eyebrow">Téléchargement</p>
-          <h2>Installer RouteSync sur ton PC</h2>
+          <h2 id="download-title">Installer RouteSync sur ton PC</h2>
           <p>Le bouton télécharge l'installateur de la <strong>dernière version publiée</strong> sur GitHub. Les versions suivantes se mettent à jour toutes seules depuis l'application Windows.</p>
+          <div class="download-badges">
+            <span>Node.js inclus</span>
+            <span>Plugin ETS2 inclus</span>
+            <span>Mises à jour automatiques</span>
+            <span>Sans droits administrateur</span>
+          </div>
           <p class="fine">Fichier : <span id="download-file">RouteSync-Setup-1.19.14.exe</span> · <span id="download-size">environ 29 Mo</span></p>
         </div>
         <div class="download-actions">
@@ -184,13 +307,21 @@
       </div>
     </section>
 
-    <section id="versions" class="section wrap">
+    <section id="versions" class="section wrap" aria-labelledby="versions-title">
       <div class="section-head">
         <div>
-          <h2>Versions de RouteSync</h2>
-          <p class="section-intro">Les vraies descriptions de chaque version, reprises des notes de release GitHub. La plus récente est en premier.</p>
+          <p class="eyebrow">Historique</p>
+          <h2 id="versions-title">Versions de RouteSync</h2>
+          <p class="section-intro">Les vraies descriptions de chaque version, reprises des notes de release GitHub. La plus récente est en premier ; utilise la recherche pour retrouver une ancienne version.</p>
         </div>
         <a class="btn btn-ghost btn-small" href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Toutes les releases</a>
+      </div>
+      <div class="releases-tools">
+        <label class="search-box" for="releases-filter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="releases-filter" type="search" placeholder="Rechercher une version ou un mot-clé" autocomplete="off">
+        </label>
+        <p class="fine" id="releases-status" role="status" aria-live="polite">Chargement des versions depuis GitHub…</p>
       </div>
       <div class="table-scroll releases-scroll">
         <table class="feature-table releases-table">
@@ -202,8 +333,8 @@
             </tr>
           </thead>
           <tbody id="releases-body">
-            <tr>
-              <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.14" target="_blank" rel="noopener">v1.19.14</a></th>
+            <tr class="release-row is-latest">
+              <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.14" target="_blank" rel="noopener">v1.19.14</a><span class="tag-latest">Dernière</span></th>
               <td class="nowrap">30 déc. 2026</td>
               <td>
                 <div class="rel-notes">
@@ -213,7 +344,7 @@
                 </div>
               </td>
             </tr>
-            <tr>
+            <tr class="release-row">
               <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.13" target="_blank" rel="noopener">v1.19.13</a></th>
               <td class="nowrap">30 déc. 2026</td>
               <td>
@@ -230,7 +361,9 @@
           </tbody>
         </table>
       </div>
-      <p class="fine" id="releases-status">Chargement des versions depuis GitHub…</p>
+      <div class="releases-toggle-row">
+        <button class="btn btn-ghost btn-small" id="releases-toggle" type="button" aria-expanded="false" hidden>Afficher toutes les versions</button>
+      </div>
     </section>
   </main>
 
@@ -243,6 +376,7 @@
       <div class="footer-links">
         <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">Code source</a>
         <a href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#faq">Questions</a>
         <a href="#top">Haut de page</a>
       </div>
     </div>
