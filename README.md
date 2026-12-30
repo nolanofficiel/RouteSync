@@ -6,7 +6,7 @@ Application web de navigation qui remplace le GPS du jeu : elle affiche sur un t
 ou un PC la **carte réelle d'Euro Truck Simulator 2**, la position du camion, l'itinéraire et la livraison
 en cours, **en temps réel depuis le jeu**.
 
-**Site officiel (GitHub Pages)** : [nolanofficiel.github.io/RouteSync](https://nolanofficiel.github.io/RouteSync/) — présentation, tableau des fonctionnalités, bouton de téléchargement de la dernière version et descriptions détaillées des versions.
+**Site officiel (GitHub Pages)** : [nolanofficiel.github.io/RouteSync](https://nolanofficiel.github.io/RouteSync/) — plusieurs pages : accueil, fonctionnalités, guide et FAQ, téléchargement de la dernière version et historique détaillé des versions.
 
 - **Aucune donnée fictive** : tout vient de la télémétrie du jeu. Un champ absent s'affiche « Indisponible » ou « -- ».
 - **États réels** : `CONNECTÉ`, `JEU EN PAUSE`, `JEU DÉCONNECTÉ`, `DONNÉES INDISPONIBLES`, `Aucune livraison en cours`.
