@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#071019">
+  <title>Guide &amp; FAQ — RouteSync</title>
+  <meta name="description" content="Guide d'installation et FAQ de RouteSync : installer sur Windows, lancer ETS2, ouvrir la carte sur le téléphone en Wi-Fi ou en 4G / 5G, mises à jour et DLC.">
+  <link rel="canonical" href="https://nolanofficiel.github.io/RouteSync/guide.html">
+  <meta property="og:title" content="Guide &amp; FAQ — RouteSync">
+  <meta property="og:description" content="Installation en 3 étapes, connexion du téléphone en Wi-Fi ou 4G / 5G et réponses aux questions courantes.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nolanofficiel.github.io/RouteSync/guide.html">
+  <meta property="og:image" content="https://nolanofficiel.github.io/RouteSync/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="app.js?v=3" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="index.html" aria-label="RouteSync, accueil">
+        <img src="icon-192.png" alt="" width="36" height="36">
+        <span>RouteSync</span>
+      </a>
+      <nav class="nav" aria-label="Navigation">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="guide.html" class="is-active" aria-current="page">Guide &amp; FAQ</a>
+        <a href="telecharger.html">Télécharger</a>
+        <a href="versions.html">Versions</a>
+        <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <span id="top"></span>
+
+    <section class="page-head wrap" aria-labelledby="guide-title">
+      <p class="eyebrow">Guide &amp; FAQ</p>
+      <h1 id="guide-title">Installer et utiliser RouteSync</h1>
+      <p class="lead">Du PC au téléphone en quelques minutes, puis les réponses aux questions les plus courantes.</p>
+    </section>
+
+    <section class="section wrap" aria-labelledby="how-title">
+      <h2 id="how-title">En 3 étapes</h2>
+      <div class="steps">
+        <article class="card step">
+          <div class="step-top">
+            <span class="step-num">1</span>
+            <svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v5m0 0-2-2m2 2 2-2"/></svg>
+          </div>
+          <h3>Installe RouteSync sur le PC</h3>
+          <p>Lance l'installateur Windows. Il copie l'application, Node.js, le plugin du jeu et le lecteur de télémétrie. Aucun autre téléchargement n'est nécessaire.</p>
+        </article>
+        <article class="card step">
+          <div class="step-top">
+            <span class="step-num">2</span>
+            <svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a4 4 0 0 1 3.9 3.1l.8 4.1a2.5 2.5 0 0 1-4.4 2.1L15.5 16h-7l-1.8 1.3a2.5 2.5 0 0 1-4.4-2.1l.8-4.1A4 4 0 0 1 7 8Z"/><path d="M8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg>
+          </div>
+          <h3>Lance Euro Truck Simulator 2</h3>
+          <p>RouteSync démarre le serveur et la télémétrie sur le PC. Le plugin se charge avec le jeu et la position du camion arrive en direct.</p>
+        </article>
+        <article class="card step">
+          <div class="step-top">
+            <span class="step-num">3</span>
+            <svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+          </div>
+          <h3>Ouvre la carte sur ton téléphone</h3>
+          <p>Sur le même Wi-Fi, ouvre l'adresse locale affichée dans les Paramètres. Pour y accéder en 4G / 5G, utilise l'adresse HTTPS Tailscale avec le jeton.</p>
+        </article>
+      </div>
+      <p class="steps-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        Aucun compte RouteSync et aucun serveur externe : le serveur tourne sur ton PC et tes appareils s'y connectent directement.
+      </p>
+    </section>
+
+    <section class="section wrap" aria-labelledby="access-title">
+      <h2 id="access-title">Deux façons de connecter le téléphone</h2>
+      <div class="two-col">
+        <div class="card info-card">
+          <h3>Réseau local (même Wi-Fi)</h3>
+          <p>Le PC et le téléphone doivent être sur le même Wi-Fi. Ouvre sur le téléphone l'adresse <code>http://IP-DU-PC:2000</code> affichée dans <strong>Paramètres → Réseau local (ce PC)</strong>. Le bouton <strong>Copier</strong> évite de la taper à la main. Cette adresse ne fonctionne pas en 4G / 5G.</p>
+        </div>
+        <div class="card info-card">
+          <h3>Accès depuis Internet (4G / 5G)</h3>
+          <p>Utilise l'adresse HTTPS affichée dans <strong>Paramètres → Accès depuis Internet</strong> (tunnel Tailscale, jeton obligatoire). Elle fonctionne sur n'importe quel réseau, sans réglage de box. C'est aussi cette adresse qu'il faut pour installer l'application web avec Chrome.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section wrap" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions fréquentes</h2>
+      <div class="faq-grid">
+        <details class="faq-item">
+          <summary>Faut-il installer une application sur le téléphone ?</summary>
+          <p>Non. RouteSync s'ouvre dans le navigateur du téléphone (Chrome, Firefox, Safari). Tu peux l'ajouter à l'écran d'accueil comme application web (PWA). Pour l'installer avec Chrome, utilise l'adresse HTTPS Tailscale affichée dans les Paramètres.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Est-ce que ça marche en 4G ou en 5G ?</summary>
+          <p>Oui, avec l'adresse HTTPS affichée dans <strong>Paramètres → Accès depuis Internet</strong> (tunnel Tailscale, jeton obligatoire). Sur le même Wi-Fi que le PC, l'adresse locale <code>http://IP-DU-PC:2000</code> suffit.</p>
+        </details>
+        <details class="faq-item">
+          <summary>D'où viennent les données affichées ?</summary>
+          <p>La position, le cap, la vitesse, le carburant et la livraison viennent de la télémétrie réelle du jeu, lue par le plugin fourni. L'itinéraire est calculé sur le réseau routier réel d'ETS2. Aucune donnée n'est inventée : un champ absent s'affiche « Indisponible » ou « -- ».</p>
+        </details>
+        <details class="faq-item">
+          <summary>Pourquoi la carte n'a-t-elle pas de côtes ni de pays ?</summary>
+          <p>Les tuiles réelles ETS2 contiennent les routes, les villes et les icônes, pas un fond géographique. L'ancien fond terre / mer était approximatif et décalé par rapport aux routes : il a été retiré. Le fond est uni sombre et seuls les DLC de carte possédés sont affichés.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Comment se passent les mises à jour ?</summary>
+          <p>Tu installes RouteSync une fois avec l'installateur Windows. L'application affiche un bouton <strong>Mettre à jour</strong> dès qu'une nouvelle version est publiée, et les mises à jour suivantes s'installent seules. Le bouton du site pointe toujours vers la dernière version publiée.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Le jeu doit-il rester lancé ?</summary>
+          <p>Oui : RouteSync lit les données du jeu en direct. Le serveur et le lecteur de télémétrie tournent sur le PC. Quand tu fermes la fenêtre de l'application Windows, elle reste près de l'horloge pour continuer à fonctionner.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Faut-il des droits administrateur ?</summary>
+          <p>Non. L'installation se fait par utilisateur dans <code>%LOCALAPPDATA%\Programs\RouteSync</code>, avec Node.js, le plugin et la télémétrie inclus. Seule la règle de pare-feu pour le téléphone en Wi-Fi local est facultative et demande l'accord administrateur.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Quels DLC de carte sont pris en compte ?</summary>
+          <p>Seuls les DLC de carte installés sur ton PC. RouteSync scanne les fichiers <code>dlc_*.scs</code> du jeu, masque les routes des régions non possédées avec les polygones réels des secteurs et n'affiche que les villes correspondantes.</p>
+        </details>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-primary" href="telecharger.html">Télécharger RouteSync</a>
+        <a class="btn btn-ghost" href="fonctionnalites.html">Voir les fonctionnalités</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>RouteSync</strong> — GPS compagnon non officiel pour Euro Truck Simulator 2.
+        <br>Euro Truck Simulator 2 © SCS Software. Crédits : ETS2-map-toolkit, TruckNav-Maps, TruckSim-GPS, Leaflet.
+      </div>
+      <div class="footer-links">
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="guide.html">Guide &amp; FAQ</a>
+        <a href="telecharger.html">Télécharger</a>
+        <a href="versions.html">Versions</a>
+        <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">Code source</a>
+        <a href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#top">Haut de page</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

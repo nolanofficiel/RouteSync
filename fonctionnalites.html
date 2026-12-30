@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#071019">
+  <title>Fonctionnalités — RouteSync</title>
+  <meta name="description" content="Toutes les fonctionnalités de RouteSync : carte ETS2 réelle, télémétrie en direct, itinéraire sur le réseau routier du jeu, guidage aux intersections et téléphone comme GPS.">
+  <link rel="canonical" href="https://nolanofficiel.github.io/RouteSync/fonctionnalites.html">
+  <meta property="og:title" content="Fonctionnalités — RouteSync">
+  <meta property="og:description" content="Carte ETS2 réelle, télémétrie en direct, itinéraire réel, guidage aux intersections et téléphone comme GPS.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nolanofficiel.github.io/RouteSync/fonctionnalites.html">
+  <meta property="og:image" content="https://nolanofficiel.github.io/RouteSync/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="app.js?v=3" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="index.html" aria-label="RouteSync, accueil">
+        <img src="icon-192.png" alt="" width="36" height="36">
+        <span>RouteSync</span>
+      </a>
+      <nav class="nav" aria-label="Navigation">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html" class="is-active" aria-current="page">Fonctionnalités</a>
+        <a href="guide.html">Guide &amp; FAQ</a>
+        <a href="telecharger.html">Télécharger</a>
+        <a href="versions.html">Versions</a>
+        <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <span id="top"></span>
+
+    <section class="page-head wrap" aria-labelledby="features-title">
+      <p class="eyebrow">Fonctionnalités</p>
+      <h1 id="features-title">Tout ce que fait RouteSync</h1>
+      <p class="lead">Chaque fonction est indiquée avec la source réelle de sa donnée. Routes, télémétrie, itinéraire, guidage et téléphone : rien n'est simulé.</p>
+    </section>
+
+    <section class="section wrap" aria-labelledby="features-table-title">
+      <h2 id="features-table-title" class="visually-hidden">Tableau des fonctionnalités</h2>
+      <div class="table-scroll">
+        <table class="feature-table stack-mobile">
+          <thead>
+            <tr>
+              <th scope="col">Fonction</th>
+              <th scope="col">Ce que ça fait</th>
+              <th scope="col">Source / remarque</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Carte ETS2 réelle</th>
+              <td data-label="Ce que ça fait">Routes, autoroutes, bretelles, ronds-points, villes et icônes d'entreprises. Fond uni sombre : aucune côte ni mer dessinée par approximation, donc une route réelle ne peut plus apparaître dans l'eau.</td>
+              <td data-label="Source / remarque">Tuiles extraites de la carte du jeu (ETS2-map-toolkit / TsMap).</td>
+            </tr>
+            <tr>
+              <th scope="row">Camion en direct</th>
+              <td data-label="Ce que ça fait">Position, cap, vitesse, limitation, rapport, carburant, régulateur, compteur, état du jeu (en pause, déconnecté…).</td>
+              <td data-label="Source / remarque">Télémétrie réelle lue par le plugin TruckSim-GPS fourni.</td>
+            </tr>
+            <tr>
+              <th scope="row">Itinéraire restant</th>
+              <td data-label="Ce que ça fait">Tracé bleu clair depuis le camion jusqu'à l'entrepôt réel de la livraison.</td>
+              <td data-label="Source / remarque">Calculé sur le réseau routier réel ETS2 (graphe TruckNav-Maps). Le SDK ne fournit pas le GPS interne du jeu.</td>
+            </tr>
+            <tr>
+              <th scope="row">Chemin parcouru</th>
+              <td data-label="Ce que ça fait">Tracé orange des positions réellement roulées, conservé entre les sessions et effaçable dans les Paramètres.</td>
+              <td data-label="Source / remarque">Positions réelles enregistrées par le serveur.</td>
+            </tr>
+            <tr>
+              <th scope="row">Guidage aux intersections</th>
+              <td data-label="Ce que ça fait">Prochaine direction : « Tout droit », « Tournez à gauche », « Tournez à droite », « Faites demi-tour » ou « 1re / 2e / 3e… sortie du rond-point », avec la ligne « Puis » pour le virage suivant.</td>
+              <td data-label="Source / remarque">Manœuvres réelles des routes ETS2 (gauche, droite, rond-point, sortie).</td>
+            </tr>
+            <tr>
+              <th scope="row">Téléphone</th>
+              <td data-label="Ce que ça fait">Carte tactile : un doigt déplace, deux doigts zooment et tournent librement. En suivi : vue 3D inclinée et flèche toujours vers le haut de l'écran. Boussole CAP / NORD / SUD / LIBRE, bouton Recentrer, une seule feuille en bas, écran maintenu allumé, ajout à l'écran d'accueil (PWA).</td>
+              <td data-label="Source / remarque">Page web servie par l'application Windows, en Wi-Fi local ou en HTTPS.</td>
+            </tr>
+            <tr>
+              <th scope="row">Application Windows</th>
+              <td data-label="Ce que ça fait">RouteSync.exe : fenêtre avec la carte intégrée, démarrage du serveur et de la télémétrie, icône près de l'horloge, bouton Mettre à jour et mise à jour automatique.</td>
+              <td data-label="Source / remarque">Installateur avec Node.js inclus, plugin copié automatiquement.</td>
+            </tr>
+            <tr>
+              <th scope="row">DLC possédés uniquement</th>
+              <td data-label="Ce que ça fait">Les routes des DLC de carte non achetés sont masquées proprement et seules les villes possédées sont affichées.</td>
+              <td data-label="Source / remarque">Fichiers dlc_*.scs installés et polygones réels des secteurs.</td>
+            </tr>
+            <tr>
+              <th scope="row">Données honnêtes</th>
+              <td data-label="Ce que ça fait">Aucune donnée fictive. Limites du SDK expliquées clairement, sans inventer de virage ni de position.</td>
+              <td data-label="Source / remarque">Documenté dans docs/AUDIT.md et docs/ARCHITECTURE.md.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section wrap" aria-labelledby="requirements-title">
+      <h2 id="requirements-title">Ce qu'il faut pour l'utiliser</h2>
+      <div class="table-scroll">
+        <table class="feature-table compact stack-mobile">
+          <thead>
+            <tr>
+              <th scope="col">Élément</th>
+              <th scope="col">Configuration</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">PC</th><td data-label="Configuration">Windows 10 ou 11 64 bits avec Euro Truck Simulator 2 installé.</td></tr>
+            <tr><th scope="row">Téléphone</th><td data-label="Configuration">Android ou iPhone avec un navigateur récent, sur le même Wi-Fi (adresse locale) ou via HTTPS (Tailscale).</td></tr>
+            <tr><th scope="row">Jeu</th><td data-label="Configuration">ETS2 lancé avec le plugin fourni par l'installateur ; version de carte actuelle 1.62.</td></tr>
+            <tr><th scope="row">Installation</th><td data-label="Configuration">L'installateur RouteSync-Setup-*.exe copie l'application, Node.js et le plugin ; les mises à jour se font ensuite depuis l'application.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section wrap" aria-labelledby="honest-title">
+      <div class="two-col">
+        <div>
+          <h2 id="honest-title">Des données réelles, sans invention</h2>
+          <p>Le SDK du jeu ne fournit ni la polyligne du GPS interne, ni les instructions de virage. RouteSync calcule donc l'itinéraire sur le <strong>réseau routier réel d'ETS2</strong> et lit les manœuvres réelles des routes. Aucune position, aucune vitesse et aucun tracé ne sont fabriqués : un champ absent s'affiche « Indisponible » ou « -- ».</p>
+          <p><a href="https://github.com/nolanofficiel/RouteSync/blob/main/docs/AUDIT.md" target="_blank" rel="noopener">Lire l'audit des données réelles</a></p>
+        </div>
+        <div class="card note-card">
+          <h3>Sources de données</h3>
+          <ul class="source-chips" aria-label="Sources de données">
+            <li>Carte : ETS2-map-toolkit</li>
+            <li>Itinéraire : TruckNav-Maps</li>
+            <li>Télémétrie : TruckSim-GPS</li>
+            <li>Affichage : Leaflet</li>
+          </ul>
+          <p>Le fond de carte est uni sombre : seules les vraies tuiles ETS2 (routes, villes, icônes) sont affichées. Les routes des DLC de carte non possédés sont masquées avec les polygones réels des secteurs.</p>
+        </div>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-primary" href="telecharger.html">Télécharger RouteSync</a>
+        <a class="btn btn-ghost" href="guide.html">Lire le guide d'installation</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>RouteSync</strong> — GPS compagnon non officiel pour Euro Truck Simulator 2.
+        <br>Euro Truck Simulator 2 © SCS Software. Crédits : ETS2-map-toolkit, TruckNav-Maps, TruckSim-GPS, Leaflet.
+      </div>
+      <div class="footer-links">
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="guide.html">Guide &amp; FAQ</a>
+        <a href="telecharger.html">Télécharger</a>
+        <a href="versions.html">Versions</a>
+        <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">Code source</a>
+        <a href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#top">Haut de page</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

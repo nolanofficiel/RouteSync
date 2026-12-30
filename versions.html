@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#071019">
+  <title>Versions — RouteSync</title>
+  <meta name="description" content="Historique complet des versions de RouteSync : les vraies descriptions de chaque release GitHub, de la plus récente à la plus ancienne.">
+  <link rel="canonical" href="https://nolanofficiel.github.io/RouteSync/versions.html">
+  <meta property="og:title" content="Versions — RouteSync">
+  <meta property="og:description" content="Historique complet des versions de RouteSync, avec les vraies descriptions de chaque release GitHub.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nolanofficiel.github.io/RouteSync/versions.html">
+  <meta property="og:image" content="https://nolanofficiel.github.io/RouteSync/icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="app.js?v=3" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="index.html" aria-label="RouteSync, accueil">
+        <img src="icon-192.png" alt="" width="36" height="36">
+        <span>RouteSync</span>
+      </a>
+      <nav class="nav" aria-label="Navigation">
+        <a href="index.html">Accueil</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="guide.html">Guide &amp; FAQ</a>
+        <a href="telecharger.html">Télécharger</a>
+        <a href="versions.html" class="is-active" aria-current="page">Versions</a>
+        <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <span id="top"></span>
+
+    <section class="page-head wrap" aria-labelledby="versions-title">
+      <p class="eyebrow">Historique</p>
+      <h1 id="versions-title">Versions de RouteSync</h1>
+      <p class="lead">Les vraies descriptions de chaque version, reprises des notes de release GitHub. La plus récente est en premier ; utilise la recherche pour retrouver une ancienne version.</p>
+      <div class="page-actions">
+        <a class="btn btn-primary" href="telecharger.html">Télécharger la dernière version</a>
+        <a class="btn btn-ghost btn-small" href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Toutes les releases sur GitHub</a>
+      </div>
+    </section>
+
+    <section class="section wrap" aria-label="Liste des versions">
+      <div class="releases-tools">
+        <label class="search-box" for="releases-filter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="releases-filter" type="search" placeholder="Rechercher une version ou un mot-clé" autocomplete="off">
+        </label>
+        <p class="fine" id="releases-status" role="status" aria-live="polite">Chargement des versions depuis GitHub…</p>
+      </div>
+      <div class="table-scroll releases-scroll">
+        <table class="feature-table releases-table">
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Date</th>
+              <th scope="col">Ce qui a été fait</th>
+            </tr>
+          </thead>
+          <tbody id="releases-body">
+            <tr class="release-row is-latest">
+              <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.14" target="_blank" rel="noopener">v1.19.14</a><span class="tag-latest">Dernière</span></th>
+              <td class="nowrap">30 déc. 2026</td>
+              <td>
+                <div class="rel-notes">
+                  <p><strong>Fond de carte sans eau inventée et site officiel</strong></p>
+                  <p>L'ancien fond terre / mer était une approximation décalée (routes du nord du Royaume-Uni dans la mer). Il est remplacé par un fond uni sombre : la carte n'affiche plus que les vraies tuiles ETS2 (routes, icônes, villes), donc plus aucune route réelle ne peut apparaître dans l'eau.</p>
+                  <p>Ajout du micro-site GitHub Pages avec tableau des fonctionnalités, bouton de téléchargement de la dernière version et descriptions détaillées des releases.</p>
+                </div>
+              </td>
+            </tr>
+            <tr class="release-row">
+              <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.13" target="_blank" rel="noopener">v1.19.13</a></th>
+              <td class="nowrap">30 déc. 2026</td>
+              <td>
+                <div class="rel-notes">
+                  <p><strong>Gestes tactiles, rotation et couleurs des tracés</strong></p>
+                  <ul>
+                    <li>Un doigt déplace la carte, deux doigts pincent pour zoomer et tournent librement la carte.</li>
+                    <li>Le tracé parcouru devient orange, l'itinéraire restant reste bleu clair.</li>
+                    <li>En suivi téléphone, la carte tourne avec le cap et la flèche reste toujours vers le haut de l'écran.</li>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="releases-toggle-row">
+        <button class="btn btn-ghost btn-small" id="releases-toggle" type="button" aria-expanded="false" hidden>Afficher toutes les versions</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>RouteSync</strong> — GPS compagnon non officiel pour Euro Truck Simulator 2.
+        <br>Euro Truck Simulator 2 © SCS Software. Crédits : ETS2-map-toolkit, TruckNav-Maps, TruckSim-GPS, Leaflet.
+      </div>
+      <div class="footer-links">
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="guide.html">Guide &amp; FAQ</a>
+        <a href="telecharger.html">Télécharger</a>
+        <a href="versions.html">Versions</a>
+        <a href="https://github.com/nolanofficiel/RouteSync" target="_blank" rel="noopener">Code source</a>
+        <a href="https://github.com/nolanofficiel/RouteSync/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#top">Haut de page</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

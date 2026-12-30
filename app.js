@@ -96,8 +96,8 @@
   }
 
   function searchText(release) {
-    const pdf = String(release.body || '').replace(/[#*`>_\-[\]()]/g, ' ');
-    return normalize(`${release.tag_name || ''} ${formatDate(release.published_at)} ${pdf}`);
+    const plain = String(release.body || '').replace(/[#*`>_\-[\]()]/g, ' ');
+    return normalize(`${release.tag_name || ''} ${formatDate(release.published_at)} ${plain}`);
   }
 
   function renderReleases(releases) {
@@ -125,8 +125,7 @@
     for (const row of releaseRows) {
       if (!row.dataset.search) row.dataset.search = normalize(row.textContent);
     }
-    const empty = $('releases-empty');
-    if (!empty && body) {
+    if (!$('releases-empty')) {
       const tr = document.createElement('tr');
       tr.className = 'empty-row is-hidden';
       tr.id = 'releases-empty';
@@ -195,6 +194,16 @@
     }
   }
 
+  function needsReleaseData() {
+    return Boolean(
+      $('releases-body') ||
+      $('download-btn') ||
+      $('download-btn-2') ||
+      $('hero-download') ||
+      $('latest-version')
+    );
+  }
+
   async function loadReleases() {
     const status = $('releases-status');
     try {
@@ -206,47 +215,22 @@
       if (!list.length) throw new Error('Aucune version');
       loadedFromGitHub = true;
       setDownloadLinks(list[0]);
-      renderReleases(releases);
-      applyReleaseView();
+      if ($('releases-body')) {
+        renderReleases(releases);
+        applyReleaseView();
+      }
     } catch (error) {
-      indexReleaseRows();
-      applyReleaseView();
+      if ($('releases-body')) {
+        indexReleaseRows();
+        applyReleaseView();
+      }
       if (status) {
         status.textContent = `Impossible de charger la liste complète depuis GitHub (${error.message}). Le bouton de téléchargement pointe vers la version v${FALLBACK_VERSION}.`;
       }
     }
   }
 
-  function setupActiveNav() {
-    const links = Array.from(document.querySelectorAll('.nav a[href^="#"]'));
-    if (!links.length || !('IntersectionObserver' in window)) return;
-    const map = new Map();
-    for (const link of links) {
-      const id = link.getAttribute('href').slice(1);
-      const section = document.getElementById(id);
-      if (section) map.set(section, link);
-    }
-    const setActive = (activeLink) => {
-      for (const link of links) {
-        const active = link === activeLink;
-        link.classList.toggle('is-active', active);
-        if (active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      }
-    };
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const link = map.get(entry.target);
-          if (link) setActive(link);
-        }
-      }
-    }, { rootMargin: '-40% 0px -50% 0px', threshold: 0 });
-    for (const section of map.keys()) observer.observe(section);
-  }
-
   setupReleaseControls();
-  setupActiveNav();
   indexReleaseRows();
-  loadReleases();
+  if (needsReleaseData()) loadReleases();
 })();
