@@ -33,8 +33,12 @@ body.settings-page {
   background: rgba(11, 14, 17, 0.97);
   border-bottom: 1px solid var(--line);
 }
-.set-top h1 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: 0.12em; color: var(--txt); }
-.set-top .status-chip { margin-left: auto; }
+.set-top { flex-wrap: nowrap; }
+.set-top h1 {
+  margin: 0; font-size: 16px; font-weight: 800; letter-spacing: 0.12em; color: var(--txt);
+  flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.set-top .status-chip { margin-left: auto; flex: none; }
 .set-top .status-chip .dot { background: var(--dim); }
 body[data-status="connected"] .set-top .status-chip { border-color: rgba(46, 204, 113, 0.45); color: #9ff0c2; }
 body[data-status="connected"] .set-top .status-chip .dot { background: var(--green); }

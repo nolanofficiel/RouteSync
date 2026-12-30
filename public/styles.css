@@ -1072,8 +1072,10 @@ body.panels-hidden .side-col { display: none; }
   .hud-actions { margin-left: auto; gap: 6px; }
   #btn-panels { display: none; }
   .hbtn { width: 36px; height: 36px; border-radius: 50%; }
-  /* Etat de connexion juste sous le bandeau de navigation. */
-  .status-chip {
+  /* Etat de connexion juste sous le bandeau de navigation.
+     Reserve a l'ecran GPS (body.is-phone) : sans ce prefixe, la page Parametres
+     recevait la pastille en position fixe par-dessus le bouton retour et le titre. */
+  body.is-phone .status-chip {
     position: fixed;
     z-index: 20;
     top: var(--phone-status-top, calc(8px + var(--safe-top)));
