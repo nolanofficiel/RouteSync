@@ -134,7 +134,7 @@
   let cityLabelLayer = null;
   let cityLabelKey = '';
   let mapBackground = null;
-  let mapDlcRegions = [];
+  let mapDlcSectors = [];
   let mapOwnedDlcs = null;
   let dlcCoverOverlay = null;
   let follow = prefs.follow;
@@ -170,14 +170,43 @@
   }
 
   // DLC de carte non possedes : on masque proprement leurs routes en recouvrant
-  // les tuiles par une copie du fond de carte, decoupee sur les regions non possedees.
+  // les tuiles par une copie du fond de carte, decoupee sur les vrais secteurs
+  // du jeu (data/ets2/DlcSectors.json : cellules de 4000 unites par archive).
   // Meme image que le fond dessous : aucune decoupe ni carre sombre visible,
-  // seules les routes des zones non disponibles disparaissent.
+  // seules les routes des secteurs non disponibles disparaissent.
+  const DLC_SECTOR_SIZE = 4000;
+
   function buildDlcCover() {
     if (!mapReady || !mapBackground || !Array.isArray(mapBackground.bounds)) return;
-    if (!mapOwnedDlcs || !mapDlcRegions.length) return;
-    const unowned = mapDlcRegions.filter((region) => region && !mapOwnedDlcs.has(region.Archive));
-    if (!unowned.length) return;
+    if (!mapOwnedDlcs || !mapDlcSectors.length) return;
+    const cells = new Set();
+    for (const sector of mapDlcSectors) {
+      if (!sector || mapOwnedDlcs.has(sector.Archive)) continue;
+      cells.add(`${Number(sector.X)},${Number(sector.Y)}`);
+    }
+    if (!cells.size) return;
+    // Fusion gloutonne des cellules en rectangles (790 cellules -> ~90 rectangles) :
+    // le clip-path reste leger et couvre exactement les secteurs non possedes.
+    const rects = [];
+    const keys = [...cells].map((key) => key.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    for (const [x0, y0] of keys) {
+      if (!cells.has(`${x0},${y0}`)) continue;
+      let w = 1;
+      while (cells.has(`${x0 + w},${y0}`)) w += 1;
+      let h = 1;
+      for (;;) {
+        let full = true;
+        for (let i = 0; i < w; i++) {
+          if (!cells.has(`${x0 + i},${y0 + h}`)) { full = false; break; }
+        }
+        if (!full) break;
+        h += 1;
+      }
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) cells.delete(`${x0 + i},${y0 + j}`);
+      }
+      rects.push([x0, y0, w, h]);
+    }
     const ns = 'http://www.w3.org/2000/svg';
     let svg = document.getElementById('dlc-cover-clip-svg');
     if (!svg) {
@@ -201,19 +230,25 @@
     const north = Number(bounds[1][0]);
     const spanX = east - west;
     const spanY = north - south;
-    for (const region of unowned) {
-      for (const ring of region.Polygons || []) {
-        if (!Array.isArray(ring) || ring.length < 3) continue;
-        const points = ring.map((p) => {
-          const ll = toLatLng(Number(p[0]), Number(p[1]));
-          const u = Math.min(1, Math.max(0, (ll[1] - west) / spanX));
-          const v = Math.min(1, Math.max(0, (north - ll[0]) / spanY));
-          return `${u.toFixed(5)},${v.toFixed(5)}`;
-        }).join(' ');
-        const poly = document.createElementNS(ns, 'polygon');
-        poly.setAttribute('points', points);
-        clip.appendChild(poly);
-      }
+    const toUV = (x, z) => {
+      const ll = toLatLng(x, z);
+      return [
+        Math.min(1, Math.max(0, (ll[1] - west) / spanX)),
+        Math.min(1, Math.max(0, (north - ll[0]) / spanY)),
+      ];
+    };
+    for (const [x0, y0, w, h] of rects) {
+      const [u0, v0] = toUV(x0 * DLC_SECTOR_SIZE, y0 * DLC_SECTOR_SIZE);
+      const [u1, v1] = toUV((x0 + w) * DLC_SECTOR_SIZE, (y0 + h) * DLC_SECTOR_SIZE);
+      const points = [
+        `${u0.toFixed(5)},${v0.toFixed(5)}`,
+        `${u1.toFixed(5)},${v0.toFixed(5)}`,
+        `${u1.toFixed(5)},${v1.toFixed(5)}`,
+        `${u0.toFixed(5)},${v1.toFixed(5)}`,
+      ].join(' ');
+      const poly = document.createElementNS(ns, 'polygon');
+      poly.setAttribute('points', points);
+      clip.appendChild(poly);
     }
     svg.appendChild(clip);
     dlcCoverOverlay = L.imageOverlay(mapBackground.image || '/media/map-background.svg', L.latLngBounds(bounds), {
@@ -2079,7 +2114,7 @@
         if (geo.info) info = geo.info;
         if (Array.isArray(geo.cities)) cities = geo.cities;
         if (geo.background && Array.isArray(geo.background.bounds)) mapBackground = geo.background;
-        if (Array.isArray(geo.regions)) mapDlcRegions = geo.regions;
+        if (Array.isArray(geo.sectors)) mapDlcSectors = geo.sectors;
         if (geo.dlcs && Array.isArray(geo.dlcs.owned)) mapOwnedDlcs = new Set(geo.dlcs.owned);
       }
     } catch (_) { /* carte avec les limites par defaut */ }

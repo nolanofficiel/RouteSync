@@ -47,7 +47,7 @@ Documentation officielle SCS : [A look on the technical side – Telemetry SDK](
 ## 4. Carte ETS2
 
 - Source : **nulijiazaizhong/ETS2-map-toolkit** (`data/maps/1.62/ETS2/Europe/{z}/{x}/{y}.png`) : rendu de la carte officielle du jeu (routes, autoroutes, villes, intersections, icônes d'entreprises), découpage en tuiles 512 px compatible Leaflet `CRS.Simple` (monde `[-512..0] × [0..512]`).
-- Fond de carte : **uni sombre** (`#091221`), sans côte ni mer inventée. L'ancien fond vectoriel extrait de `Background.png` était approximatif (routes du nord du Royaume-Uni dans la mer) et a été retiré : seules les données réelles ETS2 sont affichées.
+- Fond de carte : **fond officiel du jeu terre / mer / côtes** (`public/media/map-background.svg`, contours vectoriels extraits de `Background.png` = assemblage des `map0–3.dds` officiels par ETS2-map-toolkit, placé aux bornes `data/ets2/Background.json`). Le jeu étire légèrement le nord du Royaume-Uni : la pointe nord de l'Écosse dépasse un peu de la côte, comme sur la carte officielle.
 - Projection identique à l'outil : `lat = (y1 − z)·512/(y2 − y1)`, `lng = (x − x1)·512/(x2 − x1)` avec les bornes de `TileMapInfo.json` ; nord = Z négatif (vérifié : Tromsø z ≈ −111 825, Palerme z ≈ +71 112).
 - Villes : `data/ets2/Cities.json` (388 villes, noms localisés) pour les étiquettes et la position de destination.
 - Les tuiles sont téléchargées à la demande puis mises en cache dans `.cache/tiles`.

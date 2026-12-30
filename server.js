@@ -134,8 +134,9 @@ function readJson(file) {
 const MAP_INFO = readJson(path.join(ETS2_DATA_DIR, 'TileMapInfo.json')) || FALLBACK_MAP_INFO;
 const CITIES_RAW = readJson(path.join(ETS2_DATA_DIR, 'Cities.json')) || [];
 const MAX_TILE_ZOOM = Number.isFinite(Number(MAP_INFO.maxZoom)) ? Number(MAP_INFO.maxZoom) : 8;
-const DLC_REGIONS = readJson(path.join(ETS2_DATA_DIR, 'DlcRegions.json')) || [];
-const MAP_DLC_ARCHIVES = DLC_REGIONS.map((region) => region && region.Archive).filter(Boolean);
+// Secteurs reels de la carte (grille de 4000 unites) : chaque secteur appartient a une archive.
+const DLC_SECTORS = readJson(path.join(ETS2_DATA_DIR, 'DlcSectors.json')) || [];
+const MAP_DLC_ARCHIVES = [...new Set(DLC_SECTORS.map((sector) => sector && sector.Archive).filter(Boolean))];
 const MAP_BACKGROUND = readJson(path.join(ETS2_DATA_DIR, 'Background.json')) || null;
 
 function normalizeName(value) {
@@ -1887,7 +1888,7 @@ async function handleRequest(req, res) {
       info: MAP_INFO,
       cities: visibleCities(scan).map(publicCity),
       dlcs: { scanned: Boolean(scan.gameDir), owned: scan.owned, archives: MAP_DLC_ARCHIVES },
-      regions: DLC_REGIONS,
+      sectors: DLC_SECTORS,
       background: MAP_BACKGROUND ? { bounds: MAP_BACKGROUND.bounds, image: '/media/map-background.svg' } : null,
     }, { 'Cache-Control': 'no-store' });
     return;
