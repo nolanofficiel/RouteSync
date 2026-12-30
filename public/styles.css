@@ -192,14 +192,15 @@ body.view-3d .leaflet-tooltip-pane { display: none; }
 .awake-help .btn { margin-top: 2px; }
 
 /* Video minuscule (2 px, dans l'ecran) qui garde l'ecran allume sur telephone.
-   Sur iPhone, Safari peut ignorer une video hors ecran ou trop masquee. */
+   Sur iPhone, Safari ignore une video hors ecran, en display:none ou trop masquee :
+   elle reste donc dans l'ecran, opaque (noire sur 2 px) et avec une piste audio silencieuse. */
 .awake-video {
   position: absolute;
   left: 0;
   bottom: 0;
   width: 2px;
   height: 2px;
-  opacity: 0.01;
+  opacity: 1;
   pointer-events: none;
   z-index: 0;
 }

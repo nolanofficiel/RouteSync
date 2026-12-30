@@ -1872,13 +1872,29 @@
       v.playsInline = true;
       v.setAttribute('playsinline', '');
       v.setAttribute('webkit-playsinline', '');
+      // Si la video a echoue ou est terminee, on repart du debut.
+      try { if (v.error) v.load(); } catch (_) { /* rien */ }
+      if (v.ended) { try { v.currentTime = 0; } catch (_) { /* rien */ } }
       // Appel synchrone : sur iOS, la lecture doit demarrer pendant le geste utilisateur.
       const p = v.play();
       if (p && typeof p.then === 'function') await p;
-      return !v.paused;
+      return !v.paused && !v.ended;
     } catch (_) {
       return false;
     }
+  }
+
+  // Relance la video si le systeme l'a mise en pause (frequent sur iOS).
+  function watchAwakeVideo() {
+    if (!IS_PHONE || document.visibilityState !== 'visible' || awakeMode !== 'video') return;
+    const v = $('awake-video');
+    if (!v || (!v.paused && !v.ended)) return;
+    startAwakeVideo().then((ok) => {
+      if (!ok && awakeMode === 'video' && document.visibilityState === 'visible') {
+        awakeMode = 'off';
+        updateAwakeUi();
+      }
+    });
   }
 
   async function requestAwakeLock() {
@@ -1913,7 +1929,9 @@
       const lockPromise = requestAwakeLock();
       const [videoOk, lockOk] = await Promise.all([videoPromise, lockPromise]);
       if (awakeMode === 'wakelock' || awakeMode === 'video') return;
-      if (lockOk && wakeLock) {
+      // Sur iOS, le Wake Lock peut etre accorde sans empecher l'ecran de s'eteindre :
+      // on garde alors la video allumee en plus (elle a une piste audio silencieuse).
+      if (lockOk && wakeLock && (!IS_IOS || !videoOk)) {
         awakeMode = 'wakelock';
         stopAwakeVideo();
         updateAwakeUi();
@@ -1946,7 +1964,18 @@
     // l'ecran n'est pas maintenu allume.
     for (const evt of ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown']) {
       window.addEventListener(evt, () => {
-        if (prefs.keepAwake && awakeMode !== 'wakelock' && awakeMode !== 'video') enableKeepAwake(true);
+        if (!prefs.keepAwake) return;
+        // Sur iOS, si seul le Wake Lock tourne, on essaie aussi la video pendant le geste.
+        if (IS_IOS && awakeMode === 'wakelock') {
+          const v = $('awake-video');
+          if (v && v.paused) {
+            startAwakeVideo().then((ok) => {
+              if (ok && awakeMode === 'wakelock') { awakeMode = 'video'; updateAwakeUi(); }
+            });
+          }
+          return;
+        }
+        if (awakeMode !== 'wakelock' && awakeMode !== 'video') enableKeepAwake(true);
       }, { passive: true });
     }
   }
@@ -1959,7 +1988,10 @@
         updateAwakeUi();
       }
     });
+    awakeVideoEl.addEventListener('ended', watchAwakeVideo);
+    awakeVideoEl.addEventListener('stalled', watchAwakeVideo);
   }
+  setInterval(watchAwakeVideo, 2000);
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
