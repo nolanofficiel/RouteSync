@@ -70,13 +70,17 @@
           </thead>
           <tbody id="releases-body">
             <tr class="release-row is-latest">
-              <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.14" target="_blank" rel="noopener">v1.19.14</a><span class="tag-latest">Dernière</span></th>
+              <th scope="row"><a href="https://github.com/nolanofficiel/RouteSync/releases/tag/v1.19.15" target="_blank" rel="noopener">v1.19.15</a><span class="tag-latest">Dernière</span></th>
               <td class="nowrap">30 déc. 2026</td>
               <td>
                 <div class="rel-notes">
-                  <p><strong>Fond de carte sans eau inventée et site officiel</strong></p>
-                  <p>L'ancien fond terre / mer était une approximation décalée (routes du nord du Royaume-Uni dans la mer). Il est remplacé par un fond uni sombre : la carte n'affiche plus que les vraies tuiles ETS2 (routes, icônes, villes), donc plus aucune route réelle ne peut apparaître dans l'eau.</p>
-                  <p>Ajout du micro-site GitHub Pages avec tableau des fonctionnalités, bouton de téléchargement de la dernière version et descriptions détaillées des releases.</p>
+                  <p><strong>Maintien allumé fiabilisé sur iPhone</strong></p>
+                  <ul>
+                    <li>La petite vidéo qui garde l'écran allumé a maintenant une piste audio silencieuse : iOS la mettait en pause quand elle n'avait pas de son.</li>
+                    <li>Elle est opaque et reste dans l'écran, comme Safari l'exige.</li>
+                    <li>Sur iPhone, elle reste active en plus du Wake Lock, qu'iOS accorde parfois sans empêcher la veille.</li>
+                    <li>Une surveillance toutes les 2 s relance la vidéo si le système l'arrête.</li>
+                  </ul>
                 </div>
               </td>
             </tr>
