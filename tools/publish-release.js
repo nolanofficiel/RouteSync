@@ -61,6 +61,25 @@ async function api(method, url, body, headers = {}) {
   return data;
 }
 
+// Description de release lisible : reprise du message de commit (sujet + details),
+// sans le pied de page automatique, puis sections d'installation.
+function defaultReleaseNotes() {
+  let message = '';
+  try {
+    message = run('git', ['log', '-1', '--format=%B', 'HEAD']);
+  } catch (_) { /* message absent */ }
+  message = message.replace(/🤖[\s\S]*$/u, '').trim();
+  let section = '';
+  if (message) {
+    const lines = message.split(/\r?\n/);
+    let subject = (lines.shift() || '').trim();
+    subject = subject.replace(/^RouteSync\s+v?[\d.]+\s*:\s*/i, '').replace(/^v[\d.]+\s*:\s*/i, '');
+    const rest = lines.join('\n').trim();
+    section = `## Ce qui change\n\n**${subject}**${rest ? `\n\n${rest}` : ''}\n\n`;
+  }
+  return `${section}## Installation\n\n- Windows : \`RouteSync-Setup-${version}.exe\` (installateur 64 bits, Node.js inclus).\n- Mise à jour automatique depuis une version précédente de RouteSync.\n- Archive de l'application : \`routesync-app.zip\` et son empreinte \`routesync-app.zip.sha256\`.`;
+}
+
 async function main() {
   if (!token) throw new Error('Jeton GitHub manquant : definissez GITHUB_TOKEN (droit d\'ecriture sur le depot) avant de publier.');
   console.log(`Publication RouteSync v${version} vers ${repo}`);
@@ -101,7 +120,7 @@ async function main() {
     const notesIdx = process.argv.indexOf('--notes');
     const notes = notesIdx >= 0 && process.argv[notesIdx + 1]
       ? process.argv[notesIdx + 1]
-      : `Version v${version} de RouteSync.\n\n- Mise a jour automatique : les applications plus anciennes telechargent cette version et redemarrent seules.\n- Installation : RouteSync-Setup-${version}.exe`;
+      : defaultReleaseNotes();
     release = await api('POST', `https://api.github.com/repos/${repo}/releases`, JSON.stringify({
       tag_name: tag,
       name: `v${version}`,
