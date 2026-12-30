@@ -1494,10 +1494,36 @@ function publicCity(city) {
   return { n: city.n, a: city.a, x: city.x, z: city.z };
 }
 
+// Cellules de la carte masquees par le client : secteurs des archives non possedees,
+// plus les cellules possedees isolees (6 voisins sur 8 non possedes : bouts de carte
+// de base perdus dans un DLC, comme Oslo, Uppsala ou Kouvola).
+function maskedSectorCells(owned) {
+  const ownedSet = new Set(owned);
+  const byXY = new Map(DLC_SECTORS.map((sector) => [`${sector.X},${sector.Y}`, sector.Archive]));
+  const ownedAt = (x, y) => { const archive = byXY.get(`${x},${y}`); return Boolean(archive) && ownedSet.has(archive); };
+  const cells = new Set();
+  for (const sector of DLC_SECTORS) {
+    if (!ownedSet.has(sector.Archive)) cells.add(`${sector.X},${sector.Y}`);
+  }
+  for (const sector of DLC_SECTORS) {
+    if (!ownedSet.has(sector.Archive)) continue;
+    let free = 0;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        if ((dx || dy) && !ownedAt(sector.X + dx, sector.Y + dy)) free += 1;
+      }
+    }
+    if (free >= 6) cells.add(`${sector.X},${sector.Y}`);
+  }
+  return cells;
+}
+
 function visibleCities(scan) {
   if (!scan || !Array.isArray(scan.owned)) return CITY_LIST;
   const owned = new Set(scan.owned);
-  return CITY_LIST.filter((city) => owned.has(city.archive));
+  const hidden = maskedSectorCells(scan.owned);
+  return CITY_LIST.filter((city) => owned.has(city.archive)
+    && !hidden.has(`${Math.floor(city.x / 4000)},${Math.floor(city.z / 4000)}`));
 }
 
 async function waitTelemetry(timeoutMs) {

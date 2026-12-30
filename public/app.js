@@ -179,10 +179,32 @@
   function buildDlcCover() {
     if (!mapReady || !mapBackground || !Array.isArray(mapBackground.bounds)) return;
     if (!mapOwnedDlcs || !mapDlcSectors.length) return;
+    const byXY = new Map();
+    for (const sector of mapDlcSectors) {
+      if (sector) byXY.set(`${Number(sector.X)},${Number(sector.Y)}`, sector.Archive);
+    }
+    const ownedAt = (x, y) => {
+      const archive = byXY.get(`${x},${y}`);
+      return Boolean(archive) && mapOwnedDlcs.has(archive);
+    };
     const cells = new Set();
     for (const sector of mapDlcSectors) {
       if (!sector || mapOwnedDlcs.has(sector.Archive)) continue;
       cells.add(`${Number(sector.X)},${Number(sector.Y)}`);
+    }
+    // Cellules possedees isolees dans un DLC (6 voisins sur 8 non possedes) :
+    // bouts de carte de base perdus (Oslo, Uppsala, Suzzara...) masques aussi.
+    for (const sector of mapDlcSectors) {
+      if (!sector || !mapOwnedDlcs.has(sector.Archive)) continue;
+      const sx = Number(sector.X);
+      const sy = Number(sector.Y);
+      let free = 0;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          if ((dx || dy) && !ownedAt(sx + dx, sy + dy)) free += 1;
+        }
+      }
+      if (free >= 6) cells.add(`${sx},${sy}`);
     }
     if (!cells.size) return;
     // Fusion gloutonne des cellules en rectangles (790 cellules -> ~90 rectangles) :
