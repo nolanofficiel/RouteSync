@@ -128,10 +128,18 @@
 
     <!-- Panneaux : navigation, livraison, camion -->
     <div id="panels" class="panels">
-      <!-- En-tete de la feuille "Details" (telephone en portrait uniquement) -->
+      <!-- En-tete de la feuille "Details" (telephone en portrait uniquement) :
+           resume toujours visible, la meme feuille monte et descend avec le doigt. -->
       <div class="sheet-head">
-        <button id="sheet-grip" class="sheet-grip" type="button" aria-label="Fermer les détails" title="Fermer"><span class="sheet-grip-bar" aria-hidden="true"></span></button>
-        <span class="card-kicker">DÉTAILS</span>
+        <button id="sheet-grip" class="sheet-grip" type="button" aria-label="Ouvrir les détails" aria-expanded="false" aria-controls="panels" title="Détails"><span class="sheet-grip-bar" aria-hidden="true"></span></button>
+        <span class="phone-info">
+          <span class="phone-top">
+            <span class="phone-dest" id="phone-dest">Aucune livraison</span>
+            <span class="sheet-hint" aria-hidden="true">DÉTAILS</span>
+          </span>
+          <strong class="phone-time" id="phone-time">--</strong>
+          <span class="phone-sub" id="phone-sub">—</span>
+        </span>
       </div>
 
       <section id="nav-card" class="card nav-card" aria-label="Navigation">
@@ -230,16 +238,6 @@
 
     <div class="attrib">Carte ETS2 © SCS Software · tuiles ETS2-map-toolkit (TsMap) · réseau routier TruckNav-Maps · Leaflet</div>
 
-    <!-- Feuille du bas (telephone en portrait) : petit trait pour monter les details ou redescendre -->
-    <div id="phone-bar" class="phone-bar" role="button" tabindex="0" aria-label="Ouvrir les détails de la livraison">
-      <span class="sheet-grip-bar" aria-hidden="true"></span>
-      <span class="phone-info">
-        <span class="phone-dest" id="phone-dest">Aucune livraison</span>
-        <strong class="phone-time" id="phone-time">--</strong>
-        <span class="phone-sub" id="phone-sub">—</span>
-      </span>
-    </div>
-
     <!-- Notification d'installation (telephone, PWA non installee) -->
     <div id="install-notice" class="install-notice" hidden role="status" aria-live="polite">
       <img class="install-notice-icon" src="/icons/icon-192.png" alt="" width="36" height="36">
@@ -286,6 +284,6 @@
   </div>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
-  <script src="/app.js?v=1.19.8"></script>
+  <script src="/app.js?v=1.19.9"></script>
 </body>
 </html>

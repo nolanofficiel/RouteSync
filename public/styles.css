@@ -967,41 +967,21 @@ body.panels-hidden .side-col { display: none; }
   flex: none;
 }
 
-.phone-bar {
-  display: none;
-  position: absolute;
-  z-index: 20;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-  padding: 0 calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
-  background: var(--panel-solid);
-  border: 1px solid var(--line-2);
-  border-bottom: none;
-  border-radius: 22px 22px 0 0;
-  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
-  color: var(--txt);
-  text-align: left;
-  touch-action: none;
-  cursor: grab;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.phone-bar > .sheet-grip-bar { margin: 9px auto 7px; }
-.phone-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 0 2px 2px; }
+.phone-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 0 2px 2px; text-align: left; }
+.phone-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .phone-dest {
   font-size: 11.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
   color: var(--amber-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sheet-hint {
+  flex: none; font-size: 9px; font-weight: 800; letter-spacing: 0.09em;
+  color: var(--dim); white-space: nowrap;
 }
 .phone-time {
   font-size: 32px; font-weight: 800; line-height: 1.05; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.phone-bar:not(.is-active) .phone-time { font-size: 20px; color: var(--muted); }
+.sheet-head:not(.is-active) .phone-time { font-size: 20px; color: var(--muted); }
 .phone-sub {
   font-size: 12.5px; font-weight: 600; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1064,9 +1044,7 @@ body.panels-hidden .side-col { display: none; }
    Carte plein ecran, une petite pastille vitesse, une barre de resume en bas ;
    les panneaux complets s'ouvrent dans une feuille "Details" en touchant la barre. */
 @media (orientation: portrait) {
-  .phone-bar { display: flex; }
-  body.sheet-open .phone-bar { visibility: hidden; }
-  body.sheet-open .install-notice { display: none; }
+  body.sheet-open .install-notice, body.sheet-dragging .install-notice { display: none; }
 
   .map { height: auto; inset: 0; border-bottom: none; }
   .map-vignette { background: linear-gradient(180deg, rgba(6, 8, 10, 0.55) 0%, rgba(6, 8, 10, 0) 14%, rgba(6, 8, 10, 0) 68%, rgba(6, 8, 10, 0.5) 100%); }
@@ -1164,10 +1142,13 @@ body.panels-hidden .side-col { display: none; }
   .toast { top: calc(100px + var(--safe-top)); }
   .attrib { display: none; }
 
-  /* Feuille "Details" : monte du bas avec le petit trait, redescend de la meme facon */
+  /* Feuille "Details" : une seule feuille. Fermee, seul son en-tete (resume) depasse
+     en bas ; en glissant, cette meme feuille monte avec le doigt et decouvre les
+     cartes en dessous, sans deuxieme panneau ni resume duplique. */
   .panels {
     position: absolute;
     inset: calc(46px + var(--safe-top)) 0 0 0;
+    --sheet-peek: calc(110px + var(--safe-bottom));
     z-index: 34;
     display: flex;
     flex-direction: column;
@@ -1180,17 +1161,12 @@ body.panels-hidden .side-col { display: none; }
     box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
-    transform: translateY(100%);
-    visibility: hidden;
-    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), visibility 0s linear 0.28s;
+    transform: translateY(calc(100% - var(--sheet-peek)));
+    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1);
   }
-  body.sheet-open .panels {
-    transform: translateY(0);
-    visibility: visible;
-    transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), visibility 0s linear 0s;
-  }
+  body.sheet-open .panels { transform: translateY(0); }
   /* Pendant un glissement, la feuille suit le doigt sans transition. */
-  .panels.is-dragging { transition: none !important; visibility: visible !important; }
+  .panels.is-dragging { transition: none !important; }
   .sheet-head {
     position: sticky;
     top: 0;
@@ -1198,10 +1174,14 @@ body.panels-hidden .side-col { display: none; }
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
-    padding: 0 0 8px;
+    flex: none;
+    margin: 0 -4px;
+    padding: 0 8px calc(12px + var(--safe-bottom));
     background: var(--panel-solid);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 22px 22px 0 0;
     touch-action: none;
+    cursor: grab;
   }
   .sheet-grip {
     width: 100%;
@@ -1222,6 +1202,10 @@ body.panels-hidden .side-col { display: none; }
     max-width: none;
     flex: none;
   }
+  /* Le resume (destination, distance, temps) est deja dans l'en-tete de la feuille :
+     la carte Navigation ne le repete pas, elle garde l'etat GPS et la consigne. */
+  .nav-dest, .nav-metrics { display: none; }
+  .nav-route { gap: 0; }
   .side-col {
     position: static;
     width: auto;

@@ -837,7 +837,7 @@
     renderSpeed(s);
     renderNav(s);
     renderJob(s);
-    renderPhoneBar(s);
+    renderSheetSummary(s);
     updateGuidance();
     renderTruck(s);
     renderOverlay(s);
@@ -944,10 +944,10 @@
     setVal($('job-source'), source || null, 'Indisponible');
   }
 
-  // Resume affiche dans la barre du bas sur telephone (portrait) : donnees reelles uniquement.
-  function renderPhoneBar(s) {
-    const bar = $('phone-bar');
-    if (!bar) return;
+  // Resume affiche dans l'en-tete de la feuille "Details" sur telephone (portrait) : donnees reelles uniquement.
+  function renderSheetSummary(s) {
+    const head = document.querySelector('.sheet-head');
+    if (!head) return;
     const status = STATUS_META[s.status] ? s.status : 'offline';
     const live = s.live;
     const job = live && s.job && s.job.active ? s.job : null;
@@ -956,7 +956,7 @@
     const destEl = $('phone-dest');
     const timeEl = $('phone-time');
     const subEl = $('phone-sub');
-    bar.classList.toggle('is-active', active);
+    head.classList.toggle('is-active', active);
     if (!active) {
       destEl.textContent = job && job.destCity ? `→ ${job.destCity}` : 'Aucune livraison en cours';
       timeEl.textContent = '--';
@@ -1181,61 +1181,76 @@
 
   /* ===================== Commandes de l'interface ===================== */
 
-  // Telephone (portrait) : la feuille du bas suit le doigt en direct pendant le
-  // glissement (elle monte ou descend avec le pouce), puis se pose ouverte ou fermee
-  // au relachement. Le glissement de la feuille ne deplace jamais la carte.
-  const phoneBarEl = $('phone-bar');
+  // Telephone (portrait) : une seule feuille "Details". Fermee, seul son en-tete
+  // (resume) depasse en bas ; en glissant cet en-tete, la meme feuille monte avec
+  // le doigt et decouvre les cartes, sans deuxieme panneau ni resume duplique.
+  // Le glissement de la feuille ne deplace jamais la carte.
   const panelsEl = $('panels');
   const sheetGripEl = $('sheet-grip');
   const sheetHeadEl = document.querySelector('.sheet-head');
   let sheetDrag = null;
-  let suppressBarClick = false;
-  let suppressGripClick = false;
+  let suppressHeadClick = false;
 
-  function sheetHeight() {
-    return panelsEl ? panelsEl.offsetHeight : 0;
+  function syncSheetPeek() {
+    if (!panelsEl || !sheetHeadEl) return;
+    panelsEl.style.setProperty('--sheet-peek', `${sheetHeadEl.offsetHeight}px`);
+  }
+  function sheetTravel() {
+    if (!panelsEl || !sheetHeadEl) return 0;
+    return Math.max(0, panelsEl.offsetHeight - sheetHeadEl.offsetHeight);
+  }
+  function setSheetState(open) {
+    document.body.classList.toggle('sheet-open', open);
+    if (sheetGripEl) {
+      sheetGripEl.setAttribute('aria-expanded', String(open));
+      sheetGripEl.setAttribute('aria-label', open ? 'Fermer les détails' : 'Ouvrir les détails');
+      sheetGripEl.title = open ? 'Fermer' : 'Détails';
+    }
   }
   function openSheet() {
     if (!panelsEl) return;
     panelsEl.classList.remove('is-dragging');
     panelsEl.style.transform = '';
-    document.body.classList.add('sheet-open');
+    document.body.classList.remove('sheet-dragging');
+    setSheetState(true);
   }
   function closeSheet() {
     if (!panelsEl) return;
     panelsEl.classList.remove('is-dragging');
     panelsEl.style.transform = '';
-    document.body.classList.remove('sheet-open');
+    document.body.classList.remove('sheet-dragging');
+    setSheetState(false);
   }
-  function moveSheetTo(offset, height) {
+  function moveSheetTo(offset, travel) {
     if (!panelsEl) return offset;
-    const clamped = Math.max(0, Math.min(height, offset));
+    const clamped = Math.max(0, Math.min(travel, offset));
     panelsEl.classList.add('is-dragging');
+    document.body.classList.add('sheet-dragging');
     panelsEl.style.transform = `translateY(${clamped}px)`;
     return clamped;
   }
   function settleSheet(wasOpen, offset, velocity) {
     if (!panelsEl) return;
-    const h = sheetHeight();
+    const travel = sheetTravel();
     let shouldOpen;
-    if (wasOpen) shouldOpen = !(offset > h * 0.25 || velocity > 0.45);
-    else shouldOpen = (h - offset) > h * 0.25 || velocity < -0.45;
+    if (wasOpen) shouldOpen = !(offset > travel * 0.25 || velocity > 0.45);
+    else shouldOpen = (travel - offset) > travel * 0.25 || velocity < -0.45;
     panelsEl.classList.remove('is-dragging');
     void panelsEl.offsetHeight; // reactive la transition avant de deplacer la feuille
     panelsEl.style.transform = '';
-    document.body.classList.toggle('sheet-open', shouldOpen);
+    document.body.classList.remove('sheet-dragging');
+    setSheetState(shouldOpen);
   }
-  function startSheetDrag(ev, source) {
-    if (!panelsEl) return;
+  function startSheetDrag(ev) {
+    if (!panelsEl || !sheetHeadEl) return;
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const travel = sheetTravel();
+    if (!travel) return;
     const wasOpen = document.body.classList.contains('sheet-open');
-    if ((source === 'bar' && wasOpen) || (source === 'head' && !wasOpen)) return;
-    const h = sheetHeight();
-    if (!h) return;
     sheetDrag = {
-      id: ev.pointerId, source, wasOpen, h, el: ev.currentTarget,
+      id: ev.pointerId, wasOpen, travel, el: ev.currentTarget,
       startY: ev.clientY, lastY: ev.clientY, lastT: performance.now(),
-      offset: wasOpen ? 0 : h, moved: false, velocity: 0,
+      offset: wasOpen ? 0 : travel, moved: false, velocity: 0,
     };
     try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) { /* rien */ }
   }
@@ -1250,7 +1265,7 @@
     d.velocity = (ev.clientY - d.lastY) / dt;
     d.lastY = ev.clientY;
     d.lastT = now;
-    d.offset = moveSheetTo(d.wasOpen ? dy : d.h + dy, d.h);
+    d.offset = moveSheetTo(d.wasOpen ? dy : d.travel + dy, d.travel);
     ev.preventDefault();
     ev.stopPropagation();
   }
@@ -1259,37 +1274,28 @@
     if (!d || ev.pointerId !== d.id) return;
     sheetDrag = null;
     if (!d.moved) return; // simple toucher : le clic gere l'ouverture / fermeture
-    if (d.source === 'bar') suppressBarClick = true;
-    else suppressGripClick = true;
-    setTimeout(() => { suppressBarClick = false; suppressGripClick = false; }, 260);
+    suppressHeadClick = true;
+    setTimeout(() => { suppressHeadClick = false; }, 260);
     settleSheet(d.wasOpen, d.offset, ev.type === 'pointercancel' ? 0 : d.velocity);
     ev.preventDefault();
     ev.stopPropagation();
   }
-  function bindSheetHandle(el, source) {
-    if (!el) return;
-    el.addEventListener('pointerdown', (ev) => startSheetDrag(ev, source));
-    el.addEventListener('pointermove', moveSheetDrag);
-    el.addEventListener('pointerup', endSheetDrag);
-    el.addEventListener('pointercancel', endSheetDrag);
-  }
-  if (phoneBarEl) {
-    phoneBarEl.addEventListener('click', () => {
-      if (suppressBarClick) { suppressBarClick = false; return; }
-      openSheet();
-    });
-    phoneBarEl.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openSheet(); }
+  if (sheetHeadEl) {
+    sheetHeadEl.addEventListener('pointerdown', startSheetDrag);
+    sheetHeadEl.addEventListener('pointermove', moveSheetDrag);
+    sheetHeadEl.addEventListener('pointerup', endSheetDrag);
+    sheetHeadEl.addEventListener('pointercancel', endSheetDrag);
+    sheetHeadEl.addEventListener('click', (ev) => {
+      if (suppressHeadClick) { suppressHeadClick = false; return; }
+      const open = document.body.classList.contains('sheet-open');
+      const onGrip = sheetGripEl && ev.target.closest && ev.target.closest('#sheet-grip');
+      if (!open) openSheet();
+      else if (onGrip) closeSheet();
     });
   }
-  if (sheetGripEl) {
-    sheetGripEl.addEventListener('click', () => {
-      if (suppressGripClick) { suppressGripClick = false; return; }
-      closeSheet();
-    });
-  }
-  bindSheetHandle(phoneBarEl, 'bar');
-  bindSheetHandle(sheetHeadEl, 'head');
+  syncSheetPeek();
+  window.addEventListener('resize', syncSheetPeek);
+  if (window.ResizeObserver && sheetHeadEl) new ResizeObserver(syncSheetPeek).observe(sheetHeadEl);
 
   $('zoom-in').addEventListener('click', () => map && map.zoomIn());
   $('zoom-out').addEventListener('click', () => map && map.zoomOut());
