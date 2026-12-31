@@ -785,12 +785,48 @@
       }
       return { d2: bestD2, along: bestAlong };
     };
+    // Point du trace a une distance donnee depuis le camion.
+    const pointAtAlong = (d) => {
+      if (d <= 0) return path[0];
+      for (let i = 1; i < path.length; i++) {
+        if (cum[i] >= d) {
+          const a = path[i - 1];
+          const b = path[i];
+          const seg = cum[i] - cum[i - 1];
+          const t = seg > 1e-9 ? (d - cum[i - 1]) / seg : 0;
+          return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        }
+      }
+      return path[path.length - 1];
+    };
+    // Virage reel du trace affiche au point situe a 'd' unites : positif = a droite.
+    // Sert a corriger une instruction « tout droit » du graphe la ou la trajectoire
+    // bleue tourne nettement (bretelle ou sortie sans code de manoeuvre).
+    const traceTurnAt = (d) => {
+      const p0 = pointAtAlong(d);
+      const pb = pointAtAlong(Math.max(0, d - 10));
+      const pa = pointAtAlong(Math.min(total, d + 45));
+      const ix = p0[0] - pb[0];
+      const iz = p0[1] - pb[1];
+      const ox = pa[0] - p0[0];
+      const oz = pa[1] - p0[1];
+      const li = Math.hypot(ix, iz);
+      const lo = Math.hypot(ox, oz);
+      if (li < 1 || lo < 5) return null;
+      return (Math.atan2(ix * oz - iz * ox, ix * ox + iz * oz) * 180) / Math.PI;
+    };
     const events = [];
     for (const m of routeManeuvers) {
-      const type = GUIDANCE_STEP_TYPES.has(m.type) ? m.type : 'straight';
+      let type = GUIDANCE_STEP_TYPES.has(m.type) ? m.type : 'straight';
       const pr = projectOnPath(Number(m.x), Number(m.z));
       if (pr.d2 > 225) continue; // manoeuvre trop loin du trace : ignoree
       if (pr.along <= 0.3 || pr.along >= total - 0.3) continue;
+      if (type === 'straight') {
+        const turn = traceTurnAt(pr.along);
+        if (turn != null && Math.abs(turn) >= 150) type = 'uturn';
+        else if (turn != null && turn >= 35) type = 'right';
+        else if (turn != null && turn <= -35) type = 'left';
+      }
       events.push({
         d: pr.along,
         type,

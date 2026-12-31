@@ -446,13 +446,94 @@ function turnInfo(edges, i) {
   return { angle: (Math.atan2(cross, dot) * 180) / Math.PI };
 }
 
+// Points d'une arete dans le sens de circulation u -> v (geometrie reelle).
+function edgePoints(e) {
+  const { geo, eStart, eCount, nodeLon, nodeLat, eu } = net;
+  const si = eStart[e];
+  const pc = eCount[e];
+  if (pc < 1) return [];
+  const from = eu[e];
+  const firstLon = geo[si];
+  const firstLat = geo[si + 1];
+  const lastLon = geo[si + (pc - 1) * 2];
+  const lastLat = geo[si + (pc - 1) * 2 + 1];
+  const rev = Math.hypot(lastLon - nodeLon[from], lastLat - nodeLat[from]) < Math.hypot(firstLon - nodeLon[from], firstLat - nodeLat[from]);
+  const pts = [];
+  for (let k = 0; k < pc; k++) {
+    const idx = rev ? pc - 1 - k : k;
+    const p = lonLatToXZ(geo[si + idx * 2], geo[si + idx * 2 + 1]);
+    const last = pts[pts.length - 1];
+    if (last && Math.abs(last[0] - p[0]) < 0.05 && Math.abs(last[1] - p[1]) < 0.05) continue;
+    pts.push(p);
+  }
+  return pts;
+}
+
+// Virage reel de l'itineraire au debut de l'arete edges[i] : angle signe (degres,
+// positif = a droite) entre la direction d'arrivee (fenetre 'back' unites avant) et
+// la direction prise 'ahead' unites plus loin le long du trace. Sert a classer les
+// intersections sans code de manoeuvre d'apres la geometrie reelle de l'itineraire.
+function routeTurnAngle(ptsList, i, back, ahead) {
+  const cur = ptsList[i];
+  if (!cur || cur.length < 2) return null;
+  const start = cur[0];
+  // Point d'arrivee : remonte les aretes precedentes jusqu'a 'back' unites.
+  let prev = start;
+  let acc = 0;
+  for (let k = i - 1; k >= 0 && acc < back; k--) {
+    const p = ptsList[k];
+    if (!p || p.length < 2) continue;
+    for (let j = p.length - 1; j >= 0; j--) {
+      const d = Math.hypot(prev[0] - p[j][0], prev[1] - p[j][1]);
+      if (d < 1e-6) continue;
+      acc += d;
+      prev = p[j];
+      if (acc >= back) break;
+    }
+  }
+  if (acc < 1) return null; // debut d'itineraire : pas de direction d'arrivee fiable
+  const inPt = prev;
+  // Point vise : avance dans l'arete puis les suivantes jusqu'a 'ahead' unites.
+  prev = start;
+  acc = 0;
+  for (let k = i; k < ptsList.length && acc < ahead; k++) {
+    const p = ptsList[k];
+    if (!p || p.length < 2) continue;
+    for (let j = 1; j < p.length; j++) {
+      const d = Math.hypot(prev[0] - p[j][0], prev[1] - p[j][1]);
+      if (d < 1e-6) continue;
+      acc += d;
+      prev = p[j];
+      if (acc >= ahead) break;
+    }
+  }
+  if (acc < 5) return null;
+  const outPt = prev;
+  const ix = start[0] - inPt[0];
+  const iz = start[1] - inPt[1];
+  const ox = outPt[0] - start[0];
+  const oz = outPt[1] - start[1];
+  const li = Math.hypot(ix, iz);
+  const lo = Math.hypot(ox, oz);
+  if (li < 0.01 || lo < 0.01) return null;
+  return (Math.atan2(ix * oz - iz * ox, ix * ox + iz * oz) * 180) / Math.PI;
+}
+
+// Seuil de virage (degres) et fenetre (unites ETS2) pour classer une intersection
+// sans code : la route tourne nettement dans les ~550 m qui suivent le noeud.
+const ROUTE_TURN_MIN_DEG = 35;
+const ROUTE_TURN_AHEAD = 45;
+
 // Instructions reelles aux intersections a partir des manoeuvres du graphe ETS2 :
 // 1 gauche, 2 droite, 3 rond-point (numero de sortie), 5 sortie d'autoroute (gauche/droite
 // selon la geometrie), 6 garder a gauche, 7 garder a droite ; un noeud a 3 routes ou plus
-// ou l'itineraire continue tout droit donne « tout droit ». Les aretes de rond-point
+// ou l'itineraire continue tout droit donne « tout droit ». Sans code de manoeuvre, le
+// virage est mesure sur la geometrie reelle de l'itineraire (bretelles, sorties non
+// codees) : droite/gauche/demi-tour au lieu de « tout droit ». Les aretes de rond-point
 // consecutives sont regroupees en une seule instruction avec le numero de sortie.
 function buildManeuvers(edges) {
-  const { eMan, eExit, eu, outDeg, nodeX, nodeZ } = net;
+  const { eMan, eExit, eu, outDeg } = net;
+  const ptsList = edges.map(edgePoints);
   const out = [];
   for (let i = 0; i < edges.length; i++) {
     const e = edges[i];
@@ -476,7 +557,13 @@ function buildManeuvers(edges) {
     else if (man === 6) type = 'left';
     else if (man === 7) type = 'right';
     if (info && Math.abs(info.angle) >= 150 && man !== 5 && man !== 6 && man !== 7) type = 'uturn';
-    if (!type && outDeg[u] >= 3) type = 'straight';
+    if (!type && outDeg[u] >= 3) {
+      const turn = routeTurnAngle(ptsList, i, 10, ROUTE_TURN_AHEAD);
+      if (turn != null && Math.abs(turn) >= 150) type = 'uturn';
+      else if (turn != null && turn >= ROUTE_TURN_MIN_DEG) type = 'right';
+      else if (turn != null && turn <= -ROUTE_TURN_MIN_DEG) type = 'left';
+      else type = 'straight';
+    }
     if (type) {
       const p = edgeStartPoint(e);
       out.push({ x: round1(p[0]), z: round1(p[1]), type });
@@ -568,7 +655,9 @@ function route(fromX, fromZ, toX, toZ) {
   const raw = sol.edges.length ? edgesToPoints(sol.edges) : [];
   const full = [[fromX, fromZ], ...raw, [toX, toZ]];
   if (full.length < 2) return null;
-  const simple = simplify(full, 2);
+  // Tolerance 0,2 unite (~2,5 m) : le trace brut d'ETS2 est deja lisse, une tolerance
+  // plus large (2 unites) creait de faux angles nets dans les virages et les bretelles.
+  const simple = simplify(full, 0.2);
   const points = simple.map((p) => [round1(p[0]), round1(p[1])]);
   return {
     points,
