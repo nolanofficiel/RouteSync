@@ -27,9 +27,11 @@
   const PREFS_KEY = 'routesync:prefs';
   const TOKEN_KEY = 'routesync:token';
   const DEFAULT_PREFS = { showJob: true, showTruck: true, follow: true, keepAwake: true, showCities: true, view3d: null, rotate: 'auto' };
-  // Zoom du suivi : un peu plus pres du camion sur telephone (maxZoom de la carte : 8).
-  const FOLLOW_ZOOM_PHONE = 7.5;
+  // Zoom du suivi rapproche sur le camion. Tuiles natives jusqu'au zoom 8 ; la carte
+  // affiche un zoom de plus (9) en agrandissant les tuiles du zoom 8.
+  const FOLLOW_ZOOM_PHONE = 8.5;
   const FOLLOW_ZOOM_DESKTOP = 7;
+  const EXTRA_ZOOM = 1;
   const FALLBACK_INFO = { x1: -113177.305, x2: 97925.63, y1: -122648.086, y2: 88454.85, minZoom: 0, maxZoom: 8 };
 
   const $ = (id) => document.getElementById(id);
@@ -287,10 +289,12 @@
 
   function buildMap() {
     const worldBounds = L.latLngBounds([-512, 0], [0, 512]);
+    const nativeMaxZoom = Number.isFinite(Number(info.maxZoom)) ? Number(info.maxZoom) : 8;
+    const mapMaxZoom = nativeMaxZoom + EXTRA_ZOOM;
     map = L.map('map', {
       crs: L.CRS.Simple,
       minZoom: info.minZoom,
-      maxZoom: info.maxZoom,
+      maxZoom: mapMaxZoom,
       zoomControl: false,
       attributionControl: false,
       zoomSnap: 0,
@@ -326,7 +330,8 @@
       tileSize: 512,
       bounds: worldBounds,
       minZoom: info.minZoom,
-      maxZoom: info.maxZoom,
+      maxZoom: mapMaxZoom,
+      maxNativeZoom: nativeMaxZoom,
       noWrap: true,
       keepBuffer: 4,
       updateWhenIdle: false,
@@ -376,7 +381,9 @@
     $('recenter').classList.toggle('is-on', follow);
     if (!mapReady) return;
     if (follow) {
-      if (map.getZoom() < 6) map.setZoom(IS_PHONE ? FOLLOW_ZOOM_PHONE : FOLLOW_ZOOM_DESKTOP);
+      // Recentrer ramene aussi au zoom de suivi (sans dezoomer si l'utilisateur a zoome davantage).
+      const followZoom = Math.min(IS_PHONE ? FOLLOW_ZOOM_PHONE : FOLLOW_ZOOM_DESKTOP, map.getMaxZoom());
+      if (map.getZoom() < followZoom) map.setZoom(followZoom);
       if (state && state.live && state.position) {
         map.panTo(toLatLng(state.position.x, state.position.z), { animate: false });
       }
@@ -452,7 +459,7 @@
     if (!firstFixDone) {
       firstFixDone = true;
       const startZoom = IS_PHONE ? FOLLOW_ZOOM_PHONE : FOLLOW_ZOOM_DESKTOP;
-      map.setView(ll, Math.max(6, Math.min(startZoom, info.maxZoom)));
+      map.setView(ll, Math.max(6, Math.min(startZoom, map.getMaxZoom())));
       updateCityLabels(true);
     } else if (follow) {
       map.panTo(ll, { animate: false });
@@ -1717,6 +1724,9 @@
       };
       pan = null;
       gestureActive = true;
+      // Pas de transition pendant le pincement : la carte et le marqueur suivent les doigts en direct.
+      const mapEl = $('map');
+      if (mapEl) mapEl.classList.remove('smooth-follow');
     };
 
     const onMove = (ev) => {

@@ -221,8 +221,10 @@ body.view-3d .leaflet-tooltip-pane { display: none; }
 }
 /* Routes des DLC non possedes : copie du fond de carte decoupee sur ces regions (aucun carre sombre). */
 .dlc-cover { clip-path: url(#dlc-cover-clip); }
-/* Suivi fluide du camion : la carte glisse entre deux positions recues (au lieu de sauter). */
-#map.smooth-follow:not(.leaflet-zoom-anim) .leaflet-map-pane { transition: transform 0.3s linear; }
+/* Suivi fluide du camion : la carte et le marqueur glissent ensemble entre deux positions recues,
+   avec la meme duree et la meme courbe : le camion reste centre et les routes defilent. */
+#map.smooth-follow:not(.leaflet-zoom-anim) .leaflet-map-pane,
+#map.smooth-follow:not(.leaflet-zoom-anim) .truck-marker { transition: transform 0.3s linear; }
 .leaflet-control-attribution { display: none; }
 
 /* Marqueur camion */
