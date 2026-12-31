@@ -4,7 +4,7 @@
   const REPO = 'nolanofficiel/RouteSync';
   const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
   const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
-  const FALLBACK_VERSION = '1.19.16';
+  const FALLBACK_VERSION = '1.19.17';
   const INITIAL_VISIBLE = 6;
 
   const $ = (id) => document.getElementById(id);
