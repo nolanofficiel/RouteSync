@@ -92,7 +92,7 @@ body.is-phone .map {
 /* En 2D, les libelles et l'epingle de destination restent a l'endroit quelle que soit
    la rotation de la carte (CAP, SUD ou rotation libre a deux doigts). */
 body:not(.view-3d) .city-label-text,
-body:not(.view-3d) .dest-pin-inner { transform: rotate(calc(-1 * var(--map-rot, 0deg))); }
+.dest-pin-inner { transform: rotate(calc(-1 * var(--map-rot, 0deg))); }
 .city-label-text { display: inline-block; }
 
 /* ===================== Vue 3D inclinee (facon GPS, sans ciel) ===================== */
